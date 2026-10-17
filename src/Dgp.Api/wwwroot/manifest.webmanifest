@@ -1,0 +1,19 @@
+﻿{
+  "name": "DGP Technical Services",
+  "short_name": "DGP",
+  "description": "Report issues, track tickets and book labs — FCIT, King Abdulaziz University",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7f8",
+  "theme_color": "#0b5d4b",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Scan QR", "url": "./#/scan" },
+    { "name": "Ask the assistant", "url": "./#/chat" },
+    { "name": "New ticket", "url": "./#/tickets/new" }
+  ]
+}

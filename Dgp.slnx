@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dgp.Api/Dgp.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dgp.Tests/Dgp.Tests.csproj" />
+  </Folder>
+</Solution>

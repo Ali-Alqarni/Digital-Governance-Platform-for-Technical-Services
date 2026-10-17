@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dgp-sqlite",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Dgp.Api", "--launch-profile", "sqlite (no install)"],
+      "port": 5080
+    }
+  ]
+}

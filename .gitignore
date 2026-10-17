@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+node_modules/
+
+# Local data: SQLite dev database and uploaded attachments
+**/App_Data/
+
+# Secrets
+appsettings.*.local.json
+.env

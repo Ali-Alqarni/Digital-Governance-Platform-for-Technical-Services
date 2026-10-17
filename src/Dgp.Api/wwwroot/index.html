@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b5d4b">
+  <meta name="description" content="Digital Governance Platform for Technical Services — King Abdulaziz University, FCIT">
+  <title>DGP · Technical Services</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="lib/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="lib/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <nav id="topbar" class="navbar navbar-expand-md navbar-dark bg-brand sticky-top d-none">
+    <div class="container-xl">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="#/">
+        <i class="bi bi-shield-check"></i><span>DGP <small class="opacity-75 d-none d-sm-inline">Technical Services</small></span>
+      </a>
+      <div class="d-flex align-items-center gap-2 order-md-last">
+        <div class="dropdown">
+          <button class="btn btn-link text-white position-relative p-1" id="notifBtn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+            <i class="bi bi-bell fs-5"></i>
+            <span id="notifCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+          </button>
+          <div class="dropdown-menu dropdown-menu-end notif-menu p-0" id="notifMenu"></div>
+        </div>
+        <div class="dropdown">
+          <button class="btn btn-link text-white p-1" data-bs-toggle="dropdown" aria-label="Account"><i class="bi bi-person-circle fs-5"></i></button>
+          <div class="dropdown-menu dropdown-menu-end">
+            <div class="px-3 py-2 small"><div id="meName" class="fw-semibold"></div><div id="meRole" class="text-muted"></div></div>
+            <hr class="dropdown-divider">
+            <button class="dropdown-item" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+          </div>
+        </div>
+      </div>
+      <div class="collapse navbar-collapse" id="mainNav"><ul class="navbar-nav me-auto" id="navLinks"></ul></div>
+    </div>
+  </nav>
+
+  <div id="offlineBanner" class="alert alert-warning rounded-0 mb-0 py-1 text-center small d-none">
+    <i class="bi bi-wifi-off me-1"></i>You are offline. Ticket drafts are saved on this device and can be submitted when you reconnect.
+  </div>
+
+  <main id="app" class="container-xl py-3" aria-live="polite"></main>
+
+  <nav id="tabbar" class="tabbar d-md-none d-none" aria-label="Main"></nav>
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+
+  <script src="lib/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

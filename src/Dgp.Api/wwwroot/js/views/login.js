@@ -33,7 +33,7 @@ export function loginView(root, onLoggedIn) {
     h('div', { class: 'card login-card shadow' },
       h('div', { class: 'card-body p-4' },
         h('div', { class: 'text-center mb-4' },
-          h('div', { class: 'display-6 text-brand' }, icon('shield-check')),
+          h('img', { src: 'icons/fcit-kau-logo.png', alt: 'FCIT, King Abdulaziz University', class: 'login-logo mb-2' }),
           h('h1', { class: 'h4 mb-1' }, 'Digital Governance Platform'),
           h('div', { class: 'text-muted small' }, 'Technical Services · FCIT · King Abdulaziz University')),
         form,

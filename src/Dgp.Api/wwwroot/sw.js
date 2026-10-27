@@ -1,8 +1,8 @@
 ﻿// Caches the application shell so the app opens without a connection (ticket drafts are kept in
 // localStorage by the page). API calls always go to the network and are never cached.
-const CACHE = 'dgp-shell-v1';
+const CACHE = 'dgp-shell-v2';
 const SHELL = [
-  './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg',
+  './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/fcit-kau-logo.png',
   'lib/bootstrap/bootstrap.min.css', 'lib/bootstrap/bootstrap.bundle.min.js',
   'lib/bootstrap-icons/bootstrap-icons.min.css', 'lib/bootstrap-icons/fonts/bootstrap-icons.woff2',
   'js/app.js', 'js/api.js', 'js/ui.js',

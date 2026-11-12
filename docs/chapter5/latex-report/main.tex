@@ -1,0 +1,102 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Digital Governance Platform for Technical Services
+% Preview of Chapter 5 using the report's own preamble
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[12pt,a4paper]{report}
+
+%-------------------------------------------------------------------------------
+% Packages
+%-------------------------------------------------------------------------------
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subfig}
+\usepackage{amsmath, amsfonts, amssymb}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{float}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{longtable}
+\usepackage{xltabular}
+\usepackage{placeins}
+
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  captionpos=b,
+  showstringspaces=false
+}
+
+\graphicspath{{Figures/}}
+
+\onehalfspacing
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{3}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[R]{Page \thepage\ of \pageref{LastPage}}
+\setlength{\headheight}{15pt}
+
+\begin{document}
+
+\begin{titlepage}
+\newgeometry{top=0.5in,bottom=2in,left=0in,right=0in}
+\begin{center}
+    \includegraphics[width=7.3in]{Header}
+
+    \vspace{2.5in}
+
+    {\fontsize{25}{30}\selectfont \textbf{Digital Governance Platform for Technical Services}}
+
+    \vspace{2in}
+
+    {\Large Ali Abdullah Alqarni \quad ID: 2139378}\\
+    {\Large Osama binkhamis  \quad ID: 2136310}\\
+
+    \vspace{1.5cm}
+
+    {\Large Supervisor}\\
+    \vspace{0.5cm}
+    {\Large Prof. Muhammad Sher Ramzan}
+\end{center}
+\end{titlepage}
+\restoregeometry
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% Chapters 1-4 go here in the real report; the counter is set only so this preview numbers the chapter 5.
+\setcounter{chapter}{4}
+\input{chapter5}
+
+\clearpage
+\bibliographystyle{IEEEtran}
+\bibliography{Refs}
+
+\end{document}

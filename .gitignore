@@ -6,6 +6,7 @@ obj/
 *.suo
 TestResults/
 node_modules/
+tests/system/results.json
 
 # Local data: SQLite dev database and uploaded attachments
 **/App_Data/

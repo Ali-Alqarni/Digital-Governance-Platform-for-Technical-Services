@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "dgp-postgres",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Dgp.Api", "--launch-profile", "postgres"],
+      "port": 5080
+    },
+    {
       "name": "dgp-sqlite",
       "runtimeExecutable": "dotnet",
       "runtimeArgs": ["run", "--project", "src/Dgp.Api", "--launch-profile", "sqlite (no install)"],

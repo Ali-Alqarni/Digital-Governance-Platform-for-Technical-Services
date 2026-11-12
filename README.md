@@ -72,9 +72,34 @@ dotnet user-secrets set "Ai:ApiKey" "<your Anthropic API key>"
 
 ### Tests
 
+Unit and integration tests (45 tests, SQLite, about 6 seconds):
+
 ```bash
 dotnet test
 ```
+
+### System tests on PostgreSQL
+
+`tests/system/e2e.mjs` runs the 29 system test cases of report Table 6.4 against the running application and measures response times. It needs Node.js 18 or newer. It creates tickets, bookings and chats, so point the application at a separate schema first, never at the demo data:
+
+1. Create the schema (in SQL Shell, signed in as `dgp` on database `dgp`):
+   ```sql
+   CREATE SCHEMA e2e;
+   ```
+2. Start the application on that schema (migrations and demo data are created there automatically):
+   ```bash
+   dotnet run --project src/Dgp.Api --launch-profile postgres -- --ConnectionStrings:Postgres "Host=localhost;Port=5432;Database=dgp;Username=dgp;Password=dgp_dev_password;Search Path=e2e" --RateLimits:LoginPerMinute 1000 --RateLimits:ChatPerMinute 1000
+   ```
+3. In a second terminal:
+   ```bash
+   node tests/system/e2e.mjs http://localhost:5080
+   ```
+4. Stop the application and remove the test data:
+   ```sql
+   DROP SCHEMA e2e CASCADE;
+   ```
+
+Results are printed and saved to `tests/system/results.json`.
 
 ## Project structure
 

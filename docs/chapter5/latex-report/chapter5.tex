@@ -1,0 +1,606 @@
+%========================
+% Chapter 5 (Implementation)
+%========================
+% Images: Figures/ch5/. Bibliography entries: chapter5-refs.bib (append to Refs.bib).
+
+\chapter{Implementation}
+\label{ch:implementation}
+
+This chapter describes how the design presented in Chapter 4 was turned into a working system. The Digital Governance Platform for Technical Services was implemented during Graduation Project II (GP2) as an ASP.NET Core web application backed by a PostgreSQL database, with a responsive web client that also installs on phones as a Progressive Web App (PWA). The chapter is organised in four parts: Section~5.1 gives an overview of the development approach, tools and requirements coverage; Section~5.2 explains how the code is structured and how the core business rules were implemented; Section~5.3 describes how the modules were integrated and how the system is configured and deployed; and Section~5.4 discusses the main challenges met during implementation and how each was mitigated.
+
+Throughout the chapter, references to functional requirements (FR) and non-functional requirements (NFR) use the numbering of Section 3.2. The same numbers appear as comments in the source code, so each requirement can be traced from the report to the class that implements it and to the automated test that verifies it.
+
+%========================================================
+\section{Implementation Overview}
+
+\subsection{Development Approach}
+
+Implementation followed an iterative, incremental approach. Rather than building all layers of the system at once, the platform was delivered as a sequence of vertical slices, where each slice added one complete capability across the database, the API and the user interface. A slice was considered finished only when it could be demonstrated end to end in the browser and when its business rules were covered by automated tests. This approach suited a two-person team working against a fixed academic deadline, because a working subset of the system existed at every point and later slices could not silently break earlier ones without a test failing.
+
+The order of the slices followed the dependencies in the GP1 data model. Authentication and roles came first because every other module depends on knowing who the user is. The ticket lifecycle followed, as it is the centre of the platform and is referenced by bookings, assets, the chatbot and the dashboards. The facility and asset registry, bookings, the AI troubleshooting assistant, QR codes and reporting were then built on top of it. Table~\ref{tab:ch5-1} summarises the increments and how each was verified.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.48\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}@{}}
+\caption{Development increments and verification}
+\label{tab:ch5-1}\\
+\toprule
+\textbf{Increment} & \textbf{Scope delivered} & \textbf{Verification} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Increment} & \textbf{Scope delivered} & \textbf{Verification} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1. Foundation & Solution structure, domain model, EF Core mappings and the initial PostgreSQL migration; JWT login; role-based authorization; audit log; error handling & Database created from the migration; login and role tests \\
+2. Ticket lifecycle & Ticket submission, unique numbering, SLA due dates, controlled status transitions, assignment, notes, attachments, confirmation, reopening and feedback & Lifecycle, ownership and attachment tests \\
+3. Facilities and assets & Facility and asset registry, readiness updates with history, maintenance log & Readiness and history tests \\
+4. Bookings & Booking requests, conflict prevention, approval and rejection with reasons, modification and cancellation history, calendar view, preparation tickets & Overlap, decision and readiness-override tests \\
+5. AI assistant and QR & Knowledge base, retrieval and ranking, guided troubleshooting, escalation into a pre-filled ticket, optional language-model replies, QR labels and scan logging & Retrieval, escalation and QR resolution tests \\
+6. Dashboards and PWA & Operations dashboard and KPIs, in-app notifications, mobile layout, camera QR scanning, offline ticket drafts & Report tests; manual testing in desktop and mobile browsers \\
+7. Hardening & Security headers, rate limiting, file signature checks, configuration validation, seed data for demonstrations & Full test suite (45 tests) and end-to-end checks on PostgreSQL \\
+\end{longtable}
+\endgroup
+
+\subsection{Tools, Languages and Frameworks}
+
+Section 4.1.2 of the GP1 report proposed ASP.NET Core for the backend, a relational database (MySQL or PostgreSQL), HTML, CSS, JavaScript and Bootstrap for the web interface, and a cross-platform framework for mobile access. These proposals were kept, and the open choices were settled as shown in Table~\ref{tab:ch5-2}. C\# was chosen for the backend because ASP.NET Core provides authentication, authorization, dependency injection, validation, rate limiting and OpenAPI support in a single, well-documented framework \cite{ch5aspnet}. Entity Framework (EF) Core was used as the object-relational mapper so that the data model is written once as C\# classes and the database schema is generated and versioned as migrations \cite{ch5efcore}.
+
+PostgreSQL was selected over MySQL because of its strong standards compliance, its native support for time-zone-aware timestamps, which matter for SLA calculations, and its mature EF Core provider \cite{ch5postgres}, \cite{ch5npgsql}. For the client, plain JavaScript modules with Bootstrap 5 were preferred to a heavier single-page-application framework: the interface is form- and list-oriented, the bundle stays small enough to load quickly on campus mobile networks, and no build step is needed. All third-party front-end libraries are served from the application itself rather than from external content delivery networks, which allows a strict Content Security Policy.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.5\linewidth-2\tabcolsep\relax}@{}}
+\caption{Implementation technology stack}
+\label{tab:ch5-2}\\
+\toprule
+\textbf{Layer} & \textbf{Technology (version)} & \textbf{Purpose in the platform} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Layer} & \textbf{Technology (version)} & \textbf{Purpose in the platform} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Language and runtime & C\# on .NET 10 & Backend language; nullable reference types enabled to catch missing values at compile time \\
+Web framework & ASP.NET Core 10 Web API & REST endpoints, JWT bearer authentication, role-based authorization, rate limiting, static file hosting \\
+Data access & Entity Framework Core 10 & Object-relational mapping, LINQ queries, schema migrations \\
+Database & PostgreSQL 18 (Npgsql provider 10.0) & Production database. SQLite is supported only as a no-install fallback for development and automated tests \\
+Password hashing & ASP.NET Core Identity PasswordHasher & Salted PBKDF2 password hashes; plain-text passwords are never stored \\
+QR codes & QRCoder 1.8 & Generates printable QR labels for facilities and assets \\
+AI integration & Anthropic C\# SDK 12.58 (optional) & Writes conversational chatbot replies grounded in knowledge-base articles when an API key is configured \cite{ch5anthropic} \\
+Web client & HTML5, CSS, JavaScript (ES modules), Bootstrap 5, Bootstrap Icons & Responsive, role-based user interface for desktop and mobile \\
+Mobile delivery & Progressive Web App (web manifest, service worker), html5-qrcode & Installable on Android and iOS home screens; camera QR scanning; offline application shell \cite{ch5pwa} \\
+Testing & xUnit 2.9, ASP.NET Core WebApplicationFactory & Automated unit and integration tests that run the real API in memory \cite{ch5xunit} \\
+Development tools & Visual Studio Code, .NET CLI, dotnet-ef, Git and GitHub, pgAdmin / psql & Editing, building, migrations, version control and database administration \\
+AI coding assistant & Claude Code & Used by the team to assist with code generation, refactoring and review; all code was reviewed, run and tested by the team \\
+\end{longtable}
+\endgroup
+
+\subsection{Requirements Coverage}
+
+The functional requirements of Section 3.2.2 were used as the checklist for the implementation. Table~\ref{tab:ch5-3} groups them by module and shows where each group is implemented. All thirty functional requirements are implemented. Two of them are realised differently from the wording of the GP1 design, and these differences are stated openly in the table and explained in Section~5.4: the mobile application is delivered as a Progressive Web App rather than a React Native or Flutter app (FR30), and status changes reach users through in-app notifications that the client refreshes every thirty seconds rather than through operating-system push notifications (FR23).
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}@{}}
+\caption{Functional requirements coverage}
+\label{tab:ch5-3}\\
+\toprule
+\textbf{FR} & \textbf{Module} & \textbf{Implementation} & \textbf{Status} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{FR} & \textbf{Module} & \textbf{Implementation} & \textbf{Status} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1--3 & Authentication and roles & JWT login, three roles, endpoint-level role checks plus record ownership checks in services & Done \\
+4--14, 25 & Ticket lifecycle & Submission with required fields, TCK-yyyy-nnnnn numbers, state machine, queue, assignment, notes, resolution summary, confirmation, reopen, feedback & Done \\
+6 & Attachments & Up to 5 files of 10 MB each, extension allow-list and file-signature check, image thumbnails & Done \\
+15--21 & Bookings & Requests with facility and time window, calendar, overlap prevention, approve or reject with reason, modification and cancellation history & Done \\
+22 & Dashboards & Operations dashboard with SLA compliance, MTTR, backlog ageing, workload, utilisation and recurring faults & Done \\
+23 & Notifications & In-app notifications for ticket and booking changes, refreshed every 30 seconds & Done (in-app, no OS push) \\
+24 & Search and filter & Ticket and booking filters by status, category, priority, facility and date; free-text search & Done \\
+26 & Readiness & Ready / Degraded / Not Ready for facilities and assets with logged history & Done \\
+27--28 & AI assistant & Knowledge-base retrieval, guided steps, escalation into a pre-filled ticket with transcript and tried fixes & Done \\
+29 & QR codes & Opaque codes on labels, camera scanning, automatic asset and location on tickets, scan log & Done \\
+30 & Mobile access & Installable PWA with bottom navigation, camera access and offline drafts & Done (PWA, not native) \\
+\end{longtable}
+\endgroup
+
+%========================================================
+\section{Code Structure and Organization}
+
+\subsection{Solution Layout}
+
+The code is kept in a single Git repository containing one .NET solution with two projects: \texttt{Dgp.Api}, which is the application itself, and \texttt{Dgp.Tests}, which holds the automated tests. The web client is part of the API project and is served from its \texttt{wwwroot} folder, so that the browser always loads the client and the API from the same origin. This removes the need for cross-origin configuration and allows the security headers described in Section~5.2.7 to be applied to every response. Figure~\ref{fig:ch5-1} shows the main folders.
+
+\begin{figure}[!htbp]
+\centering
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+Digital Governance Platform/
+|-- Dgp.slnx                      solution file
+|-- README.md                     setup guide and FR traceability
+|-- src/Dgp.Api/
+|   |-- Program.cs                startup: services, security, database, pipeline
+|   |-- Controllers/              HTTP layer (12 controllers, 52 endpoints)
+|   |-- Services/                 business rules (tickets, bookings, chatbot, ...)
+|   |-- Domain/                   entities and enumerations from the ERD
+|   |-- Data/                     AppDbContext, migrations, demo seed data
+|   |-- Infrastructure/           errors, roles, current-user helpers
+|   |-- appsettings*.json         configuration per environment
+|   `-- wwwroot/                  web client (PWA)
+|       |-- index.html, sw.js, manifest.webmanifest
+|       |-- css/app.css
+|       |-- js/api.js, app.js, ui.js
+|       |-- js/views/             one module per screen
+|       `-- lib/                  Bootstrap, icons, QR scanner (served locally)
+`-- tests/Dgp.Tests/              xUnit integration and unit tests
+\end{lstlisting}
+\caption{Repository structure of the implemented platform.}
+\label{fig:ch5-1}
+\end{figure}
+\FloatBarrier
+
+In total the backend consists of about 3,500 lines of hand-written C\# (excluding generated migration files), the web client of about 1,640 lines of JavaScript plus its HTML and CSS, and the test project of about 670 lines. Keeping the solution to two projects was a deliberate choice: the system is a single deployable application, and splitting it into many class-library projects would have added build complexity without a matching benefit at this scale.
+
+\subsection{Layered Architecture and Separation of Concerns}
+
+The backend follows the three-tier architecture of Figure 4.1, with a clear direction of dependency: controllers call services, and services use the data layer. Controllers are kept thin. They read the HTTP request, check the caller's role through \texttt{[Authorize(Roles = ...)]} attributes, convert the authenticated user into a small \texttt{Actor} record (user id and role) and pass it to a service. They contain no business rules. Services hold all business rules, such as which status transitions are allowed, when a booking conflicts, and how SLA due dates are computed. Because services receive an \texttt{Actor} rather than an HTTP context, they can be tested directly and reused from more than one controller.
+
+Business-rule violations are raised as a single \texttt{AppException} type that carries an HTTP status code. A central exception handler converts it into a standard RFC 7807 ``problem details'' response, so every error returned to the client has the same shape, for example 400 for invalid input, 404 for a record that does not exist or does not belong to the caller, and 409 for a conflict such as an overlapping booking. Unexpected exceptions are logged on the server and returned as a generic error without internal details. Table~\ref{tab:ch5-4} lists the controllers and the roles that may use them.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}@{}}
+\caption{REST API controllers and access rules}
+\label{tab:ch5-4}\\
+\toprule
+\textbf{Controller} & \textbf{Base route} & \textbf{Main operations} & \textbf{Allowed roles} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Controller} & \textbf{Base route} & \textbf{Main operations} & \textbf{Allowed roles} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Auth & /api/auth & Login, current user & Public / any \\
+Tickets & /api/tickets & List, view, submit, assign, change status, notes, confirm, reopen, feedback, attachments & Submit: Student, Academic; manage: Technical \\
+Bookings & /api/bookings & List, calendar, request, modify, cancel, decide & Request: Academic; decide: Technical \\
+Facilities & /api/facilities & Registry, readiness updates, QR label & View: all; edit: Technical \\
+Assets & /api/assets & Registry, readiness, maintenance log, QR label & View: all; edit: Technical \\
+QR & /api/qr & Resolve a scanned code to an asset or facility & Any signed-in user \\
+KnowledgeBase & /api/kb & Browse, create, edit and retire articles & View: all; edit: Technical \\
+Chatbot & /api/chatbot & Start session, send message, feedback, escalate & Student, Academic \\
+Reports & /api/reports & Operations dashboard & Technical \\
+Notifications & /api/notifications & List, mark as read & Any signed-in user \\
+Users, Audit & /api/users, /api/audit & Technician list, audit log & Technical \\
+\end{longtable}
+\endgroup
+
+\subsection{Data Layer}
+
+The domain model in \texttt{Domain/Entities.cs} implements the ERD of Figure 4.2 as eighteen entity classes, including the four entities added after the GP1 examination: \texttt{KnowledgeArticle}, \texttt{ChatbotSession}, \texttt{QrCode} and \texttt{TicketAttachment}. \texttt{AppDbContext} maps them to eighteen PostgreSQL tables. Table~\ref{tab:ch5-5} groups the tables by module. Enumerations such as ticket status and priority are stored as readable text rather than numbers, which makes the database easier to inspect and the audit trail easier to read. All timestamps are stored in UTC and converted to local time only in the browser.
+
+The schema is created and evolved through EF Core migrations, so the database structure is versioned in Git together with the code that uses it. When the application starts against PostgreSQL it applies any pending migrations automatically. Integrity rules from the design are enforced in the database itself and not only in code: ticket numbers, booking numbers, usernames, e-mail addresses, facility codes, asset tags and QR codes have unique indexes, and indexes on ticket status, creation date, booking time windows and unread notifications support the queue, calendar and dashboard queries.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.74\linewidth-2\tabcolsep\relax}@{}}
+\caption{Database tables grouped by module}
+\label{tab:ch5-5}\\
+\toprule
+\textbf{Module} & \textbf{Tables} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Module} & \textbf{Tables} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Users and security & Users, AuditLogs, Notifications \\
+Tickets & Tickets, TicketUpdates, TicketAttachments, TicketFeedback \\
+Facilities and assets & Facilities, FacilityReadinessLogs, Assets, MaintenanceRecords \\
+Bookings & Bookings, BookingHistory \\
+AI assistant & KnowledgeArticles, ChatbotSessions, ChatbotMessages \\
+QR codes & QrCodes, QrScanLogs \\
+\end{longtable}
+\endgroup
+
+\subsection{Front-End Organization}
+
+The web client is a single-page application written as native JavaScript modules. \texttt{api.js} wraps all calls to the REST API, attaches the JWT to each request and turns error responses into readable messages. \texttt{app.js} contains a small hash-based router that maps addresses such as \texttt{\#/tickets/12} to view modules and hides screens that the current role may not use; the server still enforces every permission, so the client-side check only improves usability. Each screen lives in its own file under \texttt{js/views}, for example \texttt{tickets.js}, \texttt{chat.js}, \texttt{bookings.js} and \texttt{reports.js}, and shared interface helpers are kept in \texttt{ui.js}.
+
+Mobile access (FR30) is provided by making the same client a Progressive Web App. A web manifest lets users install the platform on a phone's home screen, and a service worker caches the application shell so that it opens without a connection. The layout switches to a bottom navigation bar on small screens, the QR scanner uses the phone camera, and a ticket that cannot be submitted because the device is offline is saved locally and offered again when the connection returns. Figure~\ref{fig:ch5-8} shows the student home screen on a phone.
+
+\subsection{Coding Standards and Documentation}
+
+The C\# code follows the standard .NET naming conventions: PascalCase for classes, methods and properties, camelCase for local variables and parameters, and an \texttt{Async} suffix on asynchronous methods. Requests and responses use dedicated data-transfer objects (DTOs) declared as C\# records, so database entities are never returned directly to the client and internal fields such as password hashes cannot leak. Nullable reference types are enabled across the project, which makes the compiler report places where a missing value is not handled. Input validation uses data annotations such as \texttt{[Required]} and \texttt{[StringLength]} on request DTOs, and ASP.NET Core rejects invalid requests before they reach a service.
+
+Comments are used to explain intent rather than to repeat the code, and they cite the requirement or report section being implemented, for example ``Overlap check (FR18)'' or ``Controlled ticket lifecycle (FR8)''. The \texttt{README.md} file documents how to install and run the system and contains a traceability table from each functional requirement to the code that implements it. Configuration values that differ between environments, such as connection strings, the JWT signing key and SLA targets, are read from configuration rather than written into the code.
+
+\subsection{Implementation of Core Business Rules}
+
+This section describes how the most important governance rules of the design were implemented. The ticket lifecycle (FR8) is enforced as a state machine. Technical staff can only move a ticket along the transitions listed in Listing~\ref{lst:ch5-1}; any other change is rejected with a 409 Conflict response. Requesters cannot change the status directly: they can only confirm that a resolved ticket is fixed, which closes it, or reopen it with a reason, which returns it to the technician as In Progress and increments its reopen counter for the reopen-rate KPI. A ticket cannot be resolved without a resolution summary of at least ten characters, and every change is written to the ticket's history together with its author and timestamp (FR10, FR13).
+
+\begin{lstlisting}[caption={Allowed ticket status transitions for technical staff (TicketService.cs)},label={lst:ch5-1}]
+public static readonly IReadOnlyDictionary<TicketStatus, TicketStatus[]> StaffTransitions =
+    new Dictionary<TicketStatus, TicketStatus[]>
+    {
+        [TicketStatus.New] = [TicketStatus.Assigned, TicketStatus.InProgress],
+        [TicketStatus.Assigned] = [TicketStatus.InProgress, TicketStatus.Resolved],
+        [TicketStatus.InProgress] = [TicketStatus.Resolved],
+        [TicketStatus.Resolved] = [TicketStatus.Closed, TicketStatus.InProgress],
+        [TicketStatus.Closed] = [],
+    };
+\end{lstlisting}
+
+When a ticket is submitted, the \texttt{SlaPolicy} service sets a response deadline and a resolution deadline from the ticket's priority, using the targets in Table~\ref{tab:ch5-6}. The targets are defined in configuration so that the Technical Environment Unit can change them without modifying code. The service also classifies every open ticket as On Track, At Risk (more than 75\% of the resolution window used), Breached or Met, and this classification drives the coloured badges in the queue and the SLA-compliance figure on the dashboard. Each ticket receives a human-readable identifier of the form TCK-2026-00001 derived from its database key, which guarantees uniqueness (FR7).
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}@{}}
+\caption{Default SLA targets by priority}
+\label{tab:ch5-6}\\
+\toprule
+\textbf{Priority} & \textbf{First response within} & \textbf{Resolution within} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Priority} & \textbf{First response within} & \textbf{Resolution within} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Critical & 30 minutes & 4 hours \\
+High & 1 hour & 8 hours \\
+Medium & 4 hours & 24 hours \\
+Low & 8 hours & 72 hours \\
+\end{longtable}
+\endgroup
+
+Booking conflicts (FR18) are prevented by checking, before a booking is created, modified or approved, whether another approved booking for the same facility overlaps the requested window. Two time intervals overlap exactly when each one starts before the other ends, which is the condition in Listing~\ref{lst:ch5-2}. Every blocked attempt is written to the audit log so that the dashboard can report how many conflicting requests were prevented. Because the GP1 analysis found that booking problems are often caused by facilities that are not ready, approval is also blocked when the facility is marked Not Ready, unless the technician explicitly chooses an override, which is recorded in the booking history. When an approved booking has special requirements, the system automatically opens a preparation ticket whose resolution deadline is the start of the booking.
+
+\begin{lstlisting}[caption={Booking overlap check (BookingService.cs)},label={lst:ch5-2}]
+var clash = await db.Bookings.AsNoTracking()
+    .Where(b => b.FacilityId == facilityId
+             && b.Status == BookingStatus.Approved
+             && b.Id != (excludeId ?? 0))
+    .Where(b => b.StartAt < end && start < b.EndAt)   // intervals overlap
+    .FirstOrDefaultAsync();
+if (clash is not null)
+    throw AppException.Conflict($"The facility is already booked ... ({clash.Number}).");
+\end{lstlisting}
+
+The AI troubleshooting assistant (FR27, FR28) follows the retrieval-augmented design of Section 4.4.2. When a user describes a problem, \texttt{KnowledgeBaseService} splits the text into words, removes common stop words in English and Arabic, applies light stemming, and scores each active knowledge-base article: a match on a symptom keyword scores 3, a match in the title 2, and a match in the steps 0.5, with a bonus when the article belongs to the category of the scanned asset (Listing~\ref{lst:ch5-3}). An article is suggested only if its relevance reaches a minimum threshold, so the assistant never offers an unrelated fix. Articles that users confirmed as helpful receive a small ranking bonus, and an article that did not help is never suggested twice in the same conversation.
+
+\begin{lstlisting}[caption={Relevance scoring of knowledge-base articles (KnowledgeBaseService.cs)},label={lst:ch5-3}]
+double score = 0;
+foreach (var t in terms)
+{
+    if (keywords.Contains(t)) score += 3;
+    else if (title.Contains(t)) score += 2;
+    else if (steps.Contains(t)) score += 0.5;
+}
+// Category only re-ranks matching articles; it never makes an unmatched article relevant.
+if (score > 0 && category is { } c && a.Category == c) score += 2;
+\end{lstlisting}
+
+The selected article is then turned into a reply. If an Anthropic API key is configured, the conversation and the article are sent to a Claude language model with instructions to base its steps only on the supplied article, to answer in the user's language and never to ask for passwords \cite{ch5anthropic}. If no key is configured, the service is unavailable, or the model declines to answer, the assistant falls back to a template reply that lists the article's steps. The assistant therefore keeps working in every case, and the language model only improves the wording. When the user reports that the problem is still not solved, the session is escalated: the assistant builds a ticket draft containing the user's description, the location or asset, the fixes already tried, a suggested category and priority, and a link to the chat transcript, and the user reviews it, attaches a photo and submits it (Figure~\ref{fig:ch5-2}).
+
+QR codes (FR29) contain an opaque random token rather than a database identifier, so labels cannot be used to guess other records. Scanning a label resolves the token to an asset or facility, logs the scan, and opens either the asset's history or a pre-filled ticket or chatbot session for that asset. Attachments (FR6) are validated in three ways before anything is written to disk: the size limit, an allow-list of file extensions, and a check that the first bytes of the file match the signature expected for that type, so a renamed executable cannot be uploaded as an image \cite{ch5owaspupload}. Files are stored under random names outside the public web folder and are downloaded only through an authorised API call.
+
+\subsection{Security Implementation}
+
+Security and privacy (NFR1) were implemented in several layers, following the OWASP Top 10 \cite{ch5owasptop10}. Table~\ref{tab:ch5-7} maps the main risks to the controls in the code. The most important rule is that authorization is checked twice: the controller checks the role, and the service checks ownership of the specific record. A student who requests another student's ticket receives the same 404 Not Found response as for a ticket that does not exist, so the API does not reveal which records exist. Login failures likewise return the same message whether the username exists or not.
+
+Auditability (NFR2) is implemented by \texttt{AuditService}, which records the actor, action, entity, details and IP address of every key action: logins and failed logins, ticket creation, assignment, status changes and closure, booking decisions and blocked conflicts, readiness changes, chatbot escalations and QR scans. Audit entries are added to the same database transaction as the change they describe, so a change cannot be saved without its audit record. Technical staff can browse the audit log from the dashboard.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.7\linewidth-2\tabcolsep\relax}@{}}
+\caption{Security controls implemented}
+\label{tab:ch5-7}\\
+\toprule
+\textbf{Risk} & \textbf{Control in the implementation} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Risk} & \textbf{Control in the implementation} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Broken access control & Role attributes on endpoints, ownership checks in every service, 404 for records owned by others \\
+Weak authentication & Salted PBKDF2 password hashes; signed JWT tokens (HMAC-SHA256) valid for 8 hours \cite{ch5jwt}; login rate limit of 10 attempts per minute per address \\
+Secret leakage & Signing key and API key read from configuration or user secrets; the application refuses to start with a signing key shorter than 32 characters \\
+Injection & All database access through EF Core parameterised queries; no SQL built from strings \\
+Cross-site scripting & Strict Content Security Policy allowing only local scripts and styles; the client inserts user text as text, never as HTML \\
+Malicious uploads & Size limit, extension allow-list, file-signature check, random storage names, authorised download only \\
+Clickjacking and sniffing & X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy no-referrer, camera allowed only for this site \\
+Prompt injection (AI) & System instructions treat user messages as problem descriptions only; replies are grounded in knowledge-base articles; chatbot endpoint rate-limited \\
+\end{longtable}
+\endgroup
+
+\subsection{Implemented User Interface}
+
+The interface implements the wireframes of Section 4.5 with the FCIT/KAU identity. Each role sees its own navigation: students and academic staff see the assistant, scanning, their tickets and the calendar, while technical staff see the ticket queue, bookings, facilities, the knowledge base and reports. Figures~\ref{fig:ch5-2} to~\ref{fig:ch5-8} show the main screens of the running system with the demonstration data.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/03-chatbot.png}
+\caption{AI troubleshooting assistant suggesting knowledge-base steps, with options to confirm the fix or create a ticket.}
+\label{fig:ch5-2}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth,height=0.68\textheight,keepaspectratio]{ch5/04-new-ticket.png}
+\caption{Ticket submission form with required fields, location, asset and attachments.}
+\label{fig:ch5-3}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth,height=0.68\textheight,keepaspectratio]{ch5/05-tech-ticket.png}
+\caption{Technical staff ticket view with SLA status, allowed actions and full history.}
+\label{fig:ch5-4}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/07-calendar.png}
+\caption{Weekly booking calendar showing approved and requested bookings and facility readiness.}
+\label{fig:ch5-5}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/06a-dashboard-kpis.png}
+\caption{Operations dashboard: KPIs, weekly volume, backlog ageing and ticket breakdowns generated from live records.}
+\label{fig:ch5-6}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/06b-dashboard-breakdown.png}
+\caption{Operations dashboard: technician workload, most affected facilities, recurring assets and booking summary.}
+\label{fig:ch5-7}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.38\linewidth,height=0.68\textheight,keepaspectratio]{ch5/09-mobile-home.png}
+\caption{Student home screen on a phone (Progressive Web App).}
+\label{fig:ch5-8}
+\end{figure}
+\FloatBarrier
+
+%========================================================
+\section{Integration and Deployment}
+
+\subsection{Integration of Modules}
+
+The front end, back end and database communicate through clearly defined interfaces. The browser client talks to the server only through the JSON REST API under \texttt{/api}, sending the JWT in the Authorization header of every request. The server talks to the database only through EF Core. Modules inside the server communicate through services that are registered in ASP.NET Core's dependency-injection container in \texttt{Program.cs}, so, for example, \texttt{BookingService} uses \texttt{TicketService} to open preparation tickets, and \texttt{ChatbotService} uses \texttt{KnowledgeBaseService} and \texttt{QrService}, without any module creating another directly.
+
+A typical cross-module flow shows how the parts fit together. A student scans the QR label on a projector. The QR module resolves the label to the asset and logs the scan. The chatbot starts a session that already knows the asset and its location and suggests the matching knowledge-base article. If the fix does not work, the session is escalated and the ticket module creates a ticket linked to the asset, the facility and the chat session, applies the SLA deadlines, notifies the technical staff and writes the audit entries. All of these database changes are saved together, so the records remain consistent even if a request fails halfway. The technician later sees the asset's repeated faults on the dashboard, which closes the loop between support, assets and reporting that the GP1 analysis identified as missing.
+
+\subsection{Configuration and Environments}
+
+All environment-specific settings are kept in ASP.NET Core configuration files and can be overridden by environment variables or by the .NET user-secrets store, so the same build runs in every environment. Table~\ref{tab:ch5-8} lists the main settings. The development configuration enables demonstration seed data (six users covering the three roles, six facilities, assets, knowledge-base articles, sample tickets and bookings) so that the system can be demonstrated immediately after installation. In production the seed data is disabled and secrets are supplied through environment variables.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}@{}}
+\caption{Main configuration settings}
+\label{tab:ch5-8}\\
+\toprule
+\textbf{Setting} & \textbf{Meaning} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Setting} & \textbf{Meaning} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Database:Provider & PostgreSQL (default) or Sqlite (no-install fallback for development and tests) \\
+ConnectionStrings:Postgres & PostgreSQL server, database name and credentials \\
+Jwt:Key, Issuer, Audience, ExpiryHours & Token signing secret and token lifetime (8 hours) \\
+Sla:Targets & Response and resolution targets per priority (Table~\ref{tab:ch5-6}) \\
+Storage:UploadsPath, MaxFilesPerTicket, MaxFileBytes & Attachment folder and limits (5 files, 10 MB) \\
+Ai:Enabled, ApiKey, Model & Optional language-model replies for the assistant \\
+RateLimits:LoginPerMinute, ChatPerMinute & Protection against password guessing and chatbot abuse \\
+Seed:Enabled & Loads demonstration data on first start \\
+\end{longtable}
+\endgroup
+
+\subsection{Build, Testing and Version Control}
+
+The source code is managed with Git and hosted in a private GitHub repository shared by the two team members, which provides a complete history of changes and a backup of the work. The application is built and run with the standard .NET command-line tools: \texttt{dotnet build} compiles the solution, \texttt{dotnet test} runs the automated tests, and \texttt{dotnet ef migrations add} generates a new migration when the data model changes. Launch profiles let the team start the system against PostgreSQL or, on a machine without PostgreSQL, against SQLite with a single command.
+
+The automated test project starts the real application in memory using ASP.NET Core's \texttt{WebApplicationFactory}, sends genuine HTTP requests to the API and checks the responses, so the tests exercise routing, authentication, authorization, validation, business rules and the database together. The current suite contains 45 tests, all of which pass, and they were run after every increment to catch regressions. A continuous-integration pipeline that runs these tests automatically on every push to GitHub has not yet been configured; it is a small step with the existing test suite and is recommended as the next improvement to the development process. The testing strategy and results are presented in detail in Chapter 6.
+
+\subsection{Deployment Strategy}
+
+For development and for the project demonstration, the platform runs on a laptop using the Kestrel web server built into ASP.NET Core, with a local PostgreSQL 18 server. On first start the application creates the database schema from the migrations and loads the demonstration data, so a new machine needs only the .NET SDK, PostgreSQL and two commands to run the full system. The web client and the API are published as one unit, which keeps deployment simple and avoids cross-origin issues.
+
+For production use at the Technical Environment Unit, the recommended deployment is a university-hosted server running the published application behind a reverse proxy (IIS on Windows Server or Nginx on Linux) that terminates HTTPS with a university certificate, together with a dedicated PostgreSQL server with scheduled backups. Secrets would be supplied through environment variables, the demonstration data disabled, and attachments stored on a backed-up volume. HTTPS is required in production because the PWA features, the camera-based QR scanner and the service worker only work on secure origins, and HTTP Strict Transport Security is already enabled outside the development environment. This production deployment has been designed but not yet carried out, as the project currently runs in a development environment.
+
+%========================================================
+\section{Discussion of Challenges and Mitigation Strategies}
+
+Several technical and scope challenges arose while turning the design into a working system. Table~\ref{tab:ch5-9} summarises them, and the most significant ones are discussed below.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.7\linewidth-2\tabcolsep\relax}@{}}
+\caption{Implementation challenges and mitigation}
+\label{tab:ch5-9}\\
+\toprule
+\textbf{Challenge} & \textbf{Mitigation} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Challenge} & \textbf{Mitigation} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Native mobile app within the GP2 timeline & Delivered mobile access as a Progressive Web App sharing one code base with the web client \\
+Real-time push notifications & In-app notification centre refreshed every 30 seconds; operating-system push left as future work \\
+Server regional settings produced Hijri-year ticket numbers & Fixed the application culture to invariant so identifiers and logs are independent of the server locale \\
+Inconsistent date and time handling & All timestamps stored in UTC; conversion only in the browser with one fixed display format \\
+Assistant suggesting irrelevant articles & Minimum relevance threshold applied before the popularity bonus; consistent stemming for queries and articles \\
+Reliability and accuracy of AI replies & Replies grounded in knowledge-base articles; template fallback when the model is unavailable or declines \\
+Untrusted file uploads & Extension allow-list, file-signature check, size limits, random storage names \\
+Testing without installing a database server & SQLite fallback provider and in-memory API host for automated tests; final checks on PostgreSQL \\
+Two approvals of overlapping bookings at the same moment & Known limitation; a database-level exclusion constraint is planned \\
+\end{longtable}
+\endgroup
+
+\subsection{Scope Challenges}
+
+The GP1 design proposed a native mobile application built with React Native or Flutter in addition to the web portal. During GP2 it became clear that building and testing a second client, publishing it to two app stores and keeping it consistent with the web portal would consume a large share of the available time without adding functions that users need. The team therefore implemented mobile access as a Progressive Web App. Users install it from the browser onto their home screen, and it provides everything the mobile use cases require: a phone-friendly layout, camera QR scanning, offline drafts and quick reporting. The trade-off is that a PWA cannot use native push notifications on all devices in the same way, which led to the second scope decision: notifications are delivered inside the application and refreshed every thirty seconds. Both decisions are reflected in the requirements coverage in Table~\ref{tab:ch5-3} and are revisited as future work in Chapter 7.
+
+A related decision concerned the AI assistant. A design that depends entirely on an external language-model service would fail whenever the service, the network or the API key is unavailable, and it would be hard to guarantee that the suggested fixes are the documented ones. The retrieval step was therefore implemented inside the platform, and the language model was made an optional layer that only rewrites the selected article into a conversational reply. The demonstration environment runs without an API key, and the assistant still resolves problems and escalates tickets using its template replies.
+
+\subsection{Technical Challenges}
+
+A subtle problem appeared early: on a computer configured with Saudi regional settings, .NET formats dates using the Hijri calendar by default, so the first tickets were numbered like TCK-1448-00001 instead of TCK-2026-00001. The problem was found during manual testing and fixed by setting the application's culture to the invariant culture at start-up, which makes identifiers, logs and number formats independent of the server's settings. A related problem was that SQLite and PostgreSQL return timestamps differently, which caused SLA calculations to differ between the two databases. The team adopted the rule that every timestamp is stored and compared in UTC and is converted to local time only for display, and added a converter for SQLite so that both providers behave the same. The browser display was also fixed to a single format so that users with Arabic browser settings do not see mixed date formats.
+
+The knowledge-base search required several adjustments. In one test the assistant suggested an article that had many helpful votes but did not match the problem, because the popularity bonus had been added before the relevance threshold was checked. The fix applies the threshold to relevance alone, so popularity can only re-rank articles that already match. The simple stemming rules also produced inconsistent word forms for some plurals; the rules were tightened and are applied identically to user text and to article text. Each fix was accompanied by a new automated test reproducing the problem, which ensures that the behaviour cannot silently return.
+
+\subsection{Remaining Limitations and Lessons Learned}
+
+One known limitation remains in the booking module. The overlap check runs in the application before an approval is saved. If two technicians approve two overlapping requests for the same facility at exactly the same moment, both checks could pass before either approval is saved. The probability is low because only technical staff approve bookings, but the planned mitigation is to add a PostgreSQL exclusion constraint on the facility and time range of approved bookings, so that the database itself rejects the second approval. In addition, SLA deadlines are currently calculated in calendar time rather than working hours, and the knowledge-base search is keyword-based rather than semantic; both are candidates for future improvement.
+
+The implementation phase taught the team several lessons. Building in vertical slices with automated tests made it possible to change core rules late in the project with confidence. Small environmental details, such as regional calendar settings and time zones, can break features that appear correct in isolation, which shows the value of testing on more than one machine and configuration. Finally, the governance goals of the GP1 design, namely traceability, accountability and auditability, were easiest to achieve when they were enforced centrally in the services and the database rather than left to the user interface. These lessons will guide the testing work described in Chapter 6 and any future development of the platform.

@@ -1,0 +1,447 @@
+%========================
+% Chapter 6
+%========================
+% Images: Figures/ch6/. Bibliography entries: chapter6-refs.bib (append to Refs.bib).
+
+\chapter{Testing}
+\label{ch:testing}
+
+This chapter shows that the platform implemented in Chapter 5 meets its requirements and behaves reliably under expected conditions. Section~6.1 describes the testing strategy, the levels of testing that were applied and the environment in which the tests were run. Section~6.2 explains how test cases were derived from the requirements and lists the automated and system test cases with their execution. Section~6.3 analyses the results, including code coverage, response times and the defects that were found and fixed. Section~6.4 discusses the limitations of the testing performed so far and the testing planned for the next stage.
+
+All results reported in this chapter come from the final test run carried out on 12 November 2026 on the version of the system described in Chapter 5. Requirement numbers (FR and NFR) follow Section~3.2, and every test case is traced to the requirement it verifies.
+
+%========================================================
+\section{Testing Strategy and Environment}
+
+\subsection{Testing Strategy}
+
+The testing strategy combined several levels of testing, following the general concepts of ISO/IEC/IEEE 29119 \cite{ch6iso29119}. The aim was to catch defects as early and as cheaply as possible, so most checks were automated and run after every development increment, while manual testing concentrated on what automation cannot judge well, such as layout, wording and the overall flow of each screen. Table~\ref{tab:ch6-1} summarises the levels, the tools used at each level and the number of tests.
+
+Unit tests check small pieces of logic in isolation, such as the knowledge-base tokenizer, the SLA policy and the ticket transition rules. Integration tests start the complete application in memory using ASP.NET Core's \texttt{WebApplicationFactory}, send real HTTP requests and check the responses, so they exercise routing, authentication, authorization, validation, business rules and the database together \cite{ch6aspnettests}. System tests then run the deployed application against PostgreSQL, the production database, and follow complete user scenarios from login to closure. Performance, security and manual exploratory testing complete the picture. User acceptance testing with real users is planned but has not yet been carried out; it is discussed in Section~6.4.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.42\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}@{}}
+\caption{Testing levels, tools and scope}
+\label{tab:ch6-1}\\
+\toprule
+\textbf{Level} & \textbf{Tool} & \textbf{Scope} & \textbf{Tests} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Level} & \textbf{Tool} & \textbf{Scope} & \textbf{Tests} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Unit & xUnit 2.9.3 & Tokenizer, category and priority guessing, SLA policy, QR code normalisation, ticket transition rules & 13 \\
+Integration & xUnit with WebApplicationFactory; SQLite test database & Each module through its REST API: authentication, tickets, attachments, bookings, chatbot, QR, reports, knowledge base & 32 \\
+System & Node.js test script over HTTP & Complete scenarios on the running application with PostgreSQL 18, covering every functional requirement & 29 cases (69 checks) \\
+Performance & Node.js test script & Response times of eight common operations and behaviour under 20 concurrent users & 8 operations \\
+Security & Integration and system tests; .NET dependency scan & Authentication, role and ownership checks, upload validation, security headers, vulnerable packages & Included above \\
+Manual and exploratory & Google Chrome and Microsoft Edge & Every screen at desktop and phone width; two-browser test of simultaneous users & All screens \\
+User acceptance & Planned & Representative students, academic staff and technical staff & Not yet run \\
+\end{longtable}
+\endgroup
+
+\subsection{Testing Environment}
+
+All tests were executed on the development workstation described in Table~\ref{tab:ch6-2}. The automated unit and integration tests use SQLite so that they run anywhere without a database server: each test class receives its own new database file, created from the same data model and loaded with the same demonstration data as the real system, and deleted afterwards. This keeps the tests independent of each other and repeatable. The system and performance tests, in contrast, were run against PostgreSQL 18, the database used in production.
+
+To avoid changing the demonstration data, the system tests used a separate PostgreSQL schema inside the development database. The application created its tables in that schema from the migrations, loaded the demonstration data and served the tests on its own instance, and the schema was removed after the run. A check before removal confirmed that the demonstration data had not been modified. The demonstration data contains six users covering the three roles, six facilities with their assets, seven knowledge-base articles and a set of sample tickets and bookings.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}@{}}
+\caption{Testing environment}
+\label{tab:ch6-2}\\
+\toprule
+\textbf{Component} & \textbf{Configuration} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Component} & \textbf{Configuration} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Processor and memory & Intel Core i7-14700K (20 cores, 28 threads), 32 GB RAM \\
+Operating system & Microsoft Windows 11 Pro (build 26200) \\
+Runtime and SDK & .NET SDK 10.0.401, ASP.NET Core 10 \\
+Database (system tests) & PostgreSQL 18.6, local server, isolated test schema \\
+Database (automated tests) & SQLite, one new database file per test class \\
+Test frameworks & xUnit 2.9.3, Microsoft.AspNetCore.Mvc.Testing 10.0, Coverlet 6.0.4 for code coverage \\
+System and performance tests & Node.js 24.20 script calling the REST API \\
+Browsers (manual tests) & Google Chrome 157 and Microsoft Edge 157, desktop and 390-pixel phone width \\
+\end{longtable}
+\endgroup
+
+%========================================================
+\section{Test Cases and Execution}
+
+\subsection{Derivation of Test Cases}
+
+Test cases were derived directly from the requirements. Each functional requirement in Section~3.2.2 was turned into at least one positive test, showing that the system does what is required, and, wherever a rule could be broken, at least one negative test, showing that the system refuses what is not allowed. For example, FR18 (prevent conflicting bookings) is tested with an overlapping request, which must be refused, and with a back-to-back request that starts exactly when the approved booking ends, which must be accepted. This boundary case is important because a careless overlap check would wrongly refuse it.
+
+Equivalence partitioning and boundary values were used for inputs with limits: titles and descriptions that are too short, attachment files that are real, disguised or of a forbidden type, ticket transitions that are allowed and not allowed from each status, and booking windows that are empty, reversed or in the past. The non-functional requirements were tested through observable behaviour: security through access attempts by the wrong role or the wrong user, auditability through the audit log entries that each action must produce, and performance through measured response times.
+
+\subsection{Automated Unit and Integration Tests}
+
+The automated test suite contains 45 test cases in six test classes, summarised in Table~\ref{tab:ch6-3}. Some tests are parameterised, so one test method runs several times with different inputs; for example, the category-guessing test runs with five descriptions, including one written in Arabic. The suite is run with a single command, \texttt{dotnet test}, and finishes in about six seconds, which made it practical to run after every change.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.08\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.55\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}@{}}
+\caption{Automated test classes}
+\label{tab:ch6-3}\\
+\toprule
+\textbf{Test class} & \textbf{Tests} & \textbf{What is verified} & \textbf{Requirements} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Test class} & \textbf{Tests} & \textbf{What is verified} & \textbf{Requirements} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+AuthTests & 9 & Valid login returns a token and role; wrong password and unknown user give the same message; API requires a token; students are blocked from the dashboard, audit log and technician list; students cannot request or decide bookings; security headers are sent & FR1-FR3, NFR1 \\
+TicketTests & 10 & Full lifecycle from submission to rated closure; invalid transitions from New; requesters see only their own tickets; required fields; technical staff cannot submit; reopening; maintenance history on resolution; attachment type, content and count; QR-based submission & FR4-FR14, FR25, FR29 \\
+BookingTests & 7 & Overlap blocked after approval; conflict re-checked at decision time; Not Ready facility needs an override and users are notified; special requirements open a preparation ticket; modifying an approved booking returns it for approval with history; invalid windows; calendar hides other people's purpose from students & FR15-FR21, FR26 \\
+ChatbotTests & 4 & Resolved chat needs no ticket and credits the article; failed fixes escalate into a pre-filled ticket with transcript; sessions are private; an unknown problem offers escalation instead of an invented fix & FR27, FR28 \\
+ReportTests & 2 & Dashboard figures computed from records; knowledge base maintained only by technical staff & FR22, FR3 \\
+UnitTests & 13 & Tokenizer plurals, stop words and Arabic words; category guessing (5 cases); SLA states; QR code normalisation from label URLs (4 cases); transitions never skip resolution & FR8, FR27, FR29 \\
+Total & 45 &  &  \\
+\end{longtable}
+\endgroup
+
+\subsection{System Test Cases}
+
+The system test cases in Table~\ref{tab:ch6-4} follow the complete journeys of the three roles on the running system with PostgreSQL. They were written as an automated script that calls the REST API in the same order as a user would act through the interface, so the whole set can be repeated in under a minute. Each test case consists of one or more checks; a case passes only if all of its checks pass. Together the 29 cases contain 69 individual checks and cover all thirty functional requirements and the security, auditability and performance requirements.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.08\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.11\linewidth-2\tabcolsep\relax}@{}}
+\caption{System test cases and results}
+\label{tab:ch6-4}\\
+\toprule
+\textbf{ID} & \textbf{Test case} & \textbf{Input and expected result} & \textbf{Req.} & \textbf{Result} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{ID} & \textbf{Test case} & \textbf{Input and expected result} & \textbf{Req.} & \textbf{Result} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+ST-01 & Login for each role & Valid credentials for student, academic and technical users; token returned with the correct role & FR1, FR2 & Pass \\
+ST-02 & Failed login & Wrong password and unknown username; both refused (401) with the same message & FR1, NFR1 & Pass \\
+ST-03 & Request without token & GET /api/tickets with no token; refused (401) & FR1 & Pass \\
+ST-04 & Role-based access & Student opens dashboard, audit log and article editor; refused (403) & FR3 & Pass \\
+ST-05 & Required ticket fields & Ticket with short text and no category or priority; refused (400) & FR5 & Pass \\
+ST-06 & Submit a ticket & Valid ticket; created with number TCK-2026-00007, status New and SLA due dates & FR4, FR5, FR7 & Pass \\
+ST-07 & Attachments & Real PNG accepted; text file renamed to .png and an .exe file refused (400) & FR6, NFR1 & Pass \\
+ST-08 & Ticket privacy & Second student opens the first student's ticket; not found (404) and absent from list & FR3, FR9 & Pass \\
+ST-09 & Assign a ticket & Technician assigns the ticket; status Assigned with assignee recorded & FR11, FR25 & Pass \\
+ST-10 & Lifecycle rules & Assigned to Closed refused (409); Resolved without summary refused (400); requester status change refused (403) & FR8, FR13 & Pass \\
+ST-11 & Progress visibility & Technician moves ticket to In Progress with a note; requester sees status and note & FR10, FR12 & Pass \\
+ST-12 & Resolve, close and rate & Resolve with summary, requester confirms closure and rates 5; timestamps and feedback stored & FR13, FR14 & Pass \\
+ST-13 & Reopen & Requester reopens a resolved ticket with a reason; back to In Progress, reopen count 1 & FR8 & Pass \\
+ST-14 & Notifications & Requester's notification list contains the ticket status change & FR23 & Pass \\
+ST-15 & Search and filter & Filter by status and category returns only matching tickets; free-text search works & FR24 & Pass \\
+ST-16 & Request a booking & Academic requests a lab; status Requested with number BKG-yyyy-nnnnn; student request refused (403) & FR15, FR16, FR19 & Pass \\
+ST-17 & Approve a booking & Technician approves with a reason; status Approved and reason stored & FR20 & Pass \\
+ST-18 & Prevent conflicts & Overlapping request refused (409); back-to-back request accepted & FR18 & Pass \\
+ST-19 & Calendar & Approved booking appears in the weekly calendar; its purpose is hidden from a student & FR17 & Pass \\
+ST-20 & Modify and cancel & Booking modified, then cancelled; history keeps all three actions & FR21 & Pass \\
+ST-21 & Reject a booking & Rejection without a reason refused (400); with a reason stored as Rejected & FR20 & Pass \\
+ST-22 & Facility readiness & Not Ready without a note refused (400); with a note accepted and logged in the history & FR26 & Pass \\
+ST-23 & Assistant suggestion & Message about Wi-Fi disconnecting; the matching knowledge-base article is suggested & FR27 & Pass \\
+ST-24 & Escalation & Fix reported as not working, chat escalated; draft lists tried fixes, category Network; ticket created with transcript & FR28 & Pass \\
+ST-25 & QR code & Label a-prj-101 resolves to the asset; ticket from the code gets asset PRJ-101 and location; unknown code not found (404) & FR29 & Pass \\
+ST-26 & Dashboard & Dashboard shows ticket count, SLA compliance and the blocked booking conflict & FR22 & Pass \\
+ST-27 & Audit log & Log contains login, failed login, ticket creation, booking approval and conflict, readiness change and escalation & NFR2 & Pass \\
+ST-28 & Security headers & Content-Security-Policy, X-Frame-Options and X-Content-Type-Options present & NFR1 & Pass \\
+ST-29 & PWA files & Web manifest and service worker are served & FR30 & Pass \\
+\end{longtable}
+\endgroup
+
+\subsection{Manual and Exploratory Testing}
+
+Manual testing was carried out by the team on every screen of the web client in Google Chrome and Microsoft Edge, at desktop width and at a phone width of 390 pixels using the browsers' device emulation. For each screen the testers checked that the layout and navigation matched the role, that forms showed clear validation messages, that dates and numbers were displayed consistently, and that each action produced the expected result in the other roles' views. The screenshots in Chapter 5 show the same version of the system that was tested.
+
+A two-browser test was also performed to check the interaction between roles in real time. One browser was signed in as a student and the other as a technician, and the two users worked on the same ticket: the student submitted it, the technician assigned, updated and resolved it, and the student then confirmed closure and gave feedback. The notifications, status changes and history appeared correctly on both sides. Manual testing found two of the defects listed in Section~6.3.4, both related to regional settings, which automated tests on a single configuration had not revealed.
+
+\subsection{Test Execution}
+
+The automated suite was run after every development increment described in Section~5.1.1, so that a change in one module could not silently break another. The final execution of all levels took place on 12 November 2026. The unit and integration tests were run with \texttt{dotnet test}, which also recorded a results log and a code-coverage report produced by Coverlet \cite{ch6coverlet}. The system and performance tests were then run against the PostgreSQL instance, and their results were saved as a structured file for analysis.
+
+Test results were recorded automatically rather than by hand. The xUnit results log lists every test case with its outcome and duration, the coverage report lists the lines executed in each source file, and the system-test results file lists every check with its outcome and every measured response time. These files are the source of all figures in Section~6.3, which makes the results reproducible: running the same commands on the same version of the system produces the same outcomes.
+
+%========================================================
+\section{Results Analysis and Bug Tracking}
+
+\subsection{Summary of Results}
+
+Table~\ref{tab:ch6-5} summarises the outcome of the final test run. All 45 automated tests and all 29 system test cases passed, no package with a known vulnerability was found in the application's dependencies, and no request failed during the load test. Because every test case was traced to a requirement, these results show that each functional requirement of Section~3.2.2 has been verified by at least one passing test at the system level, and most of them also at the integration level.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}@{}}
+\caption{Summary of test results (final run, 12 November 2026)}
+\label{tab:ch6-5}\\
+\toprule
+\textbf{Level} & \textbf{Executed} & \textbf{Passed} & \textbf{Failed} & \textbf{Notes} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Level} & \textbf{Executed} & \textbf{Passed} & \textbf{Failed} & \textbf{Notes} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Unit and integration & 45 tests & 45 & 0 & Whole suite runs in about 6 seconds \\
+System (PostgreSQL) & 29 cases, 69 checks & 29 & 0 & All functional requirements covered \\
+Performance & 8 operations, 750 timed requests & All & 0 & Medians between 2.2 and 36.2 ms \\
+Load & 20 users, 200 requests & 200 & 0 & No errors; about 1,450 requests per second \\
+Dependency scan & 2 projects & Clean & 0 & No known vulnerable packages \\
+Manual & All screens, 2 browsers & - & - & Two defects found and fixed (D-01, D-06) \\
+\end{longtable}
+\endgroup
+
+\subsection{Code Coverage}
+
+Code coverage measures how much of the source code is executed by the automated tests. It does not prove that the code is correct, but it shows which parts of the code are not tested at all. Coverage was measured with Coverlet during the final run of the 45 automated tests. Generated files (database migrations and compiler-generated code) were excluded, because they are not written by the team. Table~\ref{tab:ch6-6} shows the results by area: overall, 84.1\% of the hand-written backend lines are executed by the automated tests.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}@{}}
+\caption{Line coverage of the automated tests by area}
+\label{tab:ch6-6}\\
+\toprule
+\textbf{Area} & \textbf{Lines} & \textbf{Covered} & \textbf{Coverage} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Area} & \textbf{Lines} & \textbf{Covered} & \textbf{Coverage} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Services (business rules) & 1,440 & 1,164 & 80.8\% \\
+Controllers (HTTP layer) & 130 & 73 & 56.2\% \\
+Data (database context, seed data) & 302 & 302 & 100.0\% \\
+Domain (entities) & 199 & 189 & 95.0\% \\
+Infrastructure (errors, roles) & 36 & 30 & 83.3\% \\
+Program.cs (startup and security) & 110 & 107 & 97.3\% \\
+Total & 2,217 & 1,865 & 84.1\% \\
+\end{longtable}
+\endgroup
+
+The most important business rules are covered almost completely: the authentication service and the SLA policy reach 100\%, the knowledge-base service 99.2\%, the chatbot service 98.9\%, the report service 96.3\%, the booking service 89.6\% and the ticket service 85.8\%. The lower figures have clear explanations. The language-model client reaches 25\% because the automated tests deliberately run without an API key, so only its fallback path is executed. The facility service reaches 38.1\% because the automated tests focus on readiness rules, while creating and editing facilities and assets is covered by the system tests and manual testing rather than by automated integration tests. The controllers reach 56.2\% because several of their endpoints, such as the notification and audit-log endpoints, are exercised only by the system tests, which are not included in this measurement. These gaps are addressed in Section~6.4.
+
+\subsection{Performance Results}
+
+NFR4 requires that common actions respond within a reasonable time under normal load. Usability research commonly uses 0.1 second as the limit for a response to feel instantaneous and 1 second as the limit for the user's flow of thought to stay uninterrupted \cite{ch6nielsen}; these limits were used as the benchmark. Each of eight common operations was called 100 times in a row (50 times for ticket submission, since it creates records) after ten warm-up calls, and the median, the 95th percentile and the maximum response time were recorded. Table~\ref{tab:ch6-7} and Figure~\ref{fig:ch6-1} show the results.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}@{}}
+\caption{Measured response times on PostgreSQL (milliseconds)}
+\label{tab:ch6-7}\\
+\toprule
+\textbf{Operation} & \textbf{Calls} & \textbf{Median} & \textbf{95th pct.} & \textbf{Maximum} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Operation} & \textbf{Calls} & \textbf{Median} & \textbf{95th pct.} & \textbf{Maximum} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Login & 100 & 36.2 & 37.8 & 38.5 \\
+Ticket queue (25 per page) & 100 & 3.6 & 4.7 & 30.9 \\
+Ticket detail & 100 & 5.2 & 7.1 & 8.0 \\
+Booking calendar (7 days) & 100 & 2.2 & 2.7 & 4.5 \\
+Knowledge-base search & 100 & 2.3 & 3.7 & 4.9 \\
+QR code lookup & 100 & 3.7 & 4.8 & 5.8 \\
+Operations dashboard & 100 & 3.8 & 4.6 & 6.0 \\
+Submit ticket & 50 & 6.9 & 8.3 & 9.1 \\
+\end{longtable}
+\endgroup
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth,height=0.68\textheight,keepaspectratio]{ch6/response-times.png}
+\caption{Median and 95th-percentile response times of common operations.}
+\label{fig:ch6-1}
+\end{figure}
+\FloatBarrier
+
+Every operation responded well below the 0.1-second limit, with medians between 2.2 and 36.2 milliseconds. Login is the slowest operation by design: passwords are verified with a deliberately slow, salted hashing function so that stolen password hashes are hard to crack, and about 36 milliseconds per login is an acceptable cost for this protection. In the load test, 20 simulated users each opened the ticket queue ten times at the same moment. All 200 requests succeeded, the median response time was 4.6 milliseconds, the 95th percentile was 66.4 milliseconds, and the server handled about 1,450 requests per second. These results satisfy NFR4 with a large margin. They must, however, be read with care: the tests ran on a powerful workstation with the database on the same machine, without network delay, and with a small data set. Section~6.4 describes the load testing planned for a realistic deployment.
+
+\subsection{Defects Found and Bug Tracking}
+
+Testing found six defects during development, listed in Table~\ref{tab:ch6-8}. Each defect was given a severity based on its effect on users: High for wrong or misleading records, Medium for incorrect behaviour that users could notice, and Low for cosmetic problems or problems affecting only the test setup. Defects were fixed as soon as they were found, before work continued on new features. They were recorded informally in the team's working notes and fixed in the project's GitHub repository; a formal issue tracker was not used, which is a weakness discussed in Section~6.4.
+
+Where a defect could be reproduced automatically, a test that exposed it was added or adjusted, the code was fixed, and the defect was considered closed only when that test and the whole existing suite passed. This prevents the same defect from returning unnoticed later. The two defects found through manual testing, D-01 and D-06, were caused by the regional settings of the computer and the browser. They were fixed in configuration and checked again manually; in the final run, system test ST-06 also shows the corrected ticket number TCK-2026-00007.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.07\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}@{}}
+\caption{Defects found during testing}
+\label{tab:ch6-8}\\
+\toprule
+\textbf{ID} & \textbf{Defect} & \textbf{Found by} & \textbf{Severity} & \textbf{Fix and verification} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{ID} & \textbf{Defect} & \textbf{Found by} & \textbf{Severity} & \textbf{Fix and verification} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+D-01 & On a computer with Saudi regional settings, ticket numbers used the Hijri year (TCK-1448-...) & Manual & High & Application culture fixed to invariant at start-up; verified manually, and ST-06 shows TCK-2026-00007 \\
+D-02 & SQLite returned timestamps without a UTC marker, so SLA deadlines differed between SQLite and PostgreSQL & Integration & Medium & All timestamps stored and read as UTC with a converter for SQLite; SLA tests pass on SQLite and due dates are correct in the PostgreSQL system tests \\
+D-03 & The assistant suggested a popular article that did not match the problem & Integration & Medium & Relevance threshold applied before the popularity bonus; covered by the unknown-problem chatbot test \\
+D-04 & Light stemming produced different word forms for some plurals, so matching keywords were missed & Unit & Low & Stemming rules tightened and applied identically to queries and articles; covered by the tokenizer test \\
+D-05 & The login rate limit (10 per minute) caused the test suite to fail when many tests signed in & Integration & Low & Limit made configurable and raised only in the test host; whole suite passes \\
+D-06 & With an Arabic browser language, dates appeared in mixed formats & Manual & Low & Display format fixed to one locale in the client; verified manually \\
+\end{longtable}
+\endgroup
+
+No defect remains open from the final test run. One known limitation, however, is not a defect in the tested behaviour but a gap in what was tested: two technicians approving two overlapping booking requests at exactly the same moment could, in theory, both succeed, because the overlap check runs in the application before the approval is saved (Section~5.4.3). This situation was not covered by any test case, and it is the first item in the plan for future testing.
+
+%========================================================
+\section{Discussion on Future Testing and Improvements}
+
+\subsection{User Acceptance Testing}
+
+The most important testing not yet performed is user acceptance testing (UAT) with real users, which the GP1 report planned for GP2. The tests in this chapter show that the system works as specified, but only real students, academic staff and technical staff can confirm that it is useful and easy to use in their daily work. The planned UAT will invite about ten students, five academic staff members and three technical staff members of FCIT, which covers every role and the main differences in technical experience identified in the user analysis of Chapter 3.
+
+Each participant will complete realistic tasks for their role, such as reporting a projector fault by scanning its QR label, booking a lab for a session, or handling a ticket from assignment to closure, while a team member records whether the task was completed, how long it took and where the participant hesitated. Afterwards participants will fill in the System Usability Scale (SUS) questionnaire \cite{ch6sus} and answer open questions. The acceptance criteria will be a task completion rate of at least 90\% and an average SUS score of at least 68, which is the commonly used average. Problems found will be prioritised in the same way as the defects in Table~\ref{tab:ch6-8}.
+
+\subsection{Improving the Automated Tests}
+
+Several improvements will make the automated testing stronger. First, a continuous-integration pipeline, for example with GitHub Actions, should run the full test suite automatically on every push, using a PostgreSQL service container so that the integration tests also run on the production database and not only on SQLite. Second, the coverage gaps identified in Section~6.3.2 should be closed by adding integration tests for creating and editing facilities and assets, for the notification and audit-log endpoints, and for the language-model client using a simulated API, so that its success and failure paths are both tested without a real key. Third, a concurrency test should send two simultaneous approvals of overlapping bookings; it is expected to expose the race condition described in Section~6.3.4, and it will then verify the planned database-level exclusion constraint.
+
+In addition, bug tracking should move from the team's working notes to GitHub Issues, so that each defect is linked to the commit that fixes it and to the test that proves the fix. This gives the Technical Environment Unit a visible history of quality after the project is handed over.
+
+\subsection{Performance, Security and Accessibility Testing}
+
+The performance results in Section~6.3.3 were measured under ideal conditions. Before production use, the load test should be repeated on the target server with network latency, a realistic volume of data (for example a full semester of tickets and bookings) and a peak load representing the start of a teaching week, using a dedicated tool such as k6 or Apache JMeter. Security testing should be extended with an automated scan of the running application using a tool such as OWASP ZAP, guided by the OWASP Web Security Testing Guide \cite{ch6wstg}, and with a review of the deployed server configuration. The dependency scan should be repeated regularly, because new vulnerabilities are published after a package is installed.
+
+Finally, the interface should be tested for accessibility against the Web Content Accessibility Guidelines (WCAG) 2.1 \cite{ch6wcag}, with automated checks and keyboard-only and screen-reader testing, and the Progressive Web App should be tested on real Android and iOS phones, including installation on the home screen, camera access for QR scanning and behaviour when the connection is lost. Together with user acceptance testing, these activities will move the platform from a system that is verified against its specification to one that is validated by its users and ready for real campus use.

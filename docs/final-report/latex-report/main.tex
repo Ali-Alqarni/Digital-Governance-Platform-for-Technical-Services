@@ -1,0 +1,2365 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Digital Governance Platform for Technical Services
+% Graduation Project II - Final Report
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[12pt,a4paper]{report}
+
+%-------------------------------------------------------------------------------
+% Packages
+%-------------------------------------------------------------------------------
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subfig}
+\usepackage{amsmath, amsfonts, amssymb}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{xurl} % like url, but lets long reference URLs break at any character
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{float} % for [H] (we will avoid [H] for figures to reduce blank space)
+\usepackage[english]{babel}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{xltabular}
+
+% --- Added for better figure placement (prevents large blank areas)
+\usepackage{placeins} % provides \FloatBarrier
+
+% Improve float behavior so figures tend to stay under their headings
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+
+% Listings for PlantUML code blocks
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  captionpos=b,
+  showstringspaces=false
+}
+% The no-hyphenation penalties below also stop listings from breaking long code lines;
+% restore normal penalties inside listings only.
+\makeatletter
+\lst@AddToHook{Init}{\hyphenpenalty=50\relax \exhyphenpenalty=50\relax}
+\makeatother
+
+%-------------------------------------------------------------------------------
+% Graphics Path
+%-------------------------------------------------------------------------------
+\graphicspath{{Figures/}}
+
+%-------------------------------------------------------------------------------
+% Spacing & Numbering
+%-------------------------------------------------------------------------------
+\onehalfspacing
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{3}
+
+%-------------------------------------------------------------------------------
+% Header & Footer
+%-------------------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[R]{Page \thepage\ of \pageref{LastPage}}
+\setlength{\headheight}{15pt}
+
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=1000
+
+
+%-------------------------------------------------------------------------------
+% Document
+%-------------------------------------------------------------------------------
+\begin{document}
+
+%========================
+% Title Page
+%========================
+\begin{titlepage}
+\newgeometry{top=0.5in,bottom=2in,left=0in,right=0in}
+\begin{center}
+    \includegraphics[width=7.3in]{Header}
+
+    \vspace{2.5in}
+
+    {\fontsize{25}{30}\selectfont \textbf{Digital Governance Platform for Technical Services}}
+
+    \vspace{2in}
+
+    {\Large Ali Abdullah Alqarni \quad ID: 2139378}\\
+    {\Large Osama binkhamis  \quad ID:  2136310}\\
+
+    \vspace{1.5cm}
+
+    {\Large Supervisor}\\
+    \vspace{0.5cm}
+    {\Large Prof.Muhammad Sher Ramzan}
+\end{center}
+\end{titlepage}
+\restoregeometry
+
+%========================
+% Front Matter
+%========================
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+%========================
+% Abstract
+%========================
+\begin{abstract}
+This project presents the \textit{Digital Governance Platform for Technical Services}, a unified, governance-oriented system for managing technical support requests, laboratory and facility bookings, and the readiness of technical assets at King Abdulaziz University. In line with Saudi Arabia's digital transformation direction, which measures success through governance, data quality and performance rather than digitisation alone, the platform replaces fragmented coordination by e-mail, messages and spreadsheets with structured workflows, centralised records and clear accountability for three roles: Student, Academic Staff and Technical Staff.
+
+Graduation Project I analysed the problem, specified the requirements and designed the architecture, data model, workflows and interfaces. Graduation Project II implemented that design as an ASP.NET Core application with a PostgreSQL database and an installable Progressive Web App for desktop and mobile use. Every ticket receives an owner, a controlled lifecycle, service-level deadlines and a complete audit trail; booking requests are checked for conflicts at the application level and linked to facility readiness, while protection against simultaneous approvals remains a planned improvement; an AI-assisted troubleshooting assistant suggests documented fixes from a knowledge base and escalates unsolved problems into pre-filled tickets; QR codes on equipment and rooms identify the asset automatically; and an operations dashboard reports service performance directly from the records.
+
+The system meets all thirty functional requirements. All 45 automated unit and integration tests passed on an SQLite test database, all 29 system test cases passed against PostgreSQL 18, the automated tests cover 84.1\% of the backend code, and the median response times of the eight measured operations ranged from 2.2 to 36.2 milliseconds on the development machine. User acceptance testing with university users and deployment on a university server are the next steps towards everyday use on campus.
+\end{abstract}
+
+\clearpage
+
+%========================
+% Contents + Lists
+%========================
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%========================
+% Chapter 1
+%========================
+\chapter{Project Overview}
+
+\section{Introduction}
+Saudi Arabia has treated digital transformation as a national priority for years; however, the approach has matured beyond simply moving services online. The current direction emphasizes governance, data quality, interoperability, and performance measurement so that services become faster, more reliable, and easier to monitor and continuously improve. This direction is reflected in the Digital Government Strategy (2023--2030) and its supporting policies issued by the Digital Government Authority (DGA) \cite{dga_strategy_2023_2030}. In parallel, national measurement initiatives reinforce compliance and maturity monitoring, including the Digital Transformation Index \cite{dga_dti}.
+
+Saudi Arabia has also strengthened its national data governance foundation through SDAIA and the National Data Management Office (NDMO). This positions data as a strategic asset that should be governed through clear standards and appropriate controls, particularly for sensitive and personal information \cite{ndmo_about, sdaia_pdpl_guide}. Internationally, global benchmarking reinforces rising expectations for measurable and reliable digital services \cite{un_egov_saudi}.
+
+Within a university technical-services environment, operational quality depends on timely support, clear booking coordination, and reliable asset readiness. When services rely on disconnected tools (messages, emails, and spreadsheets), tracking becomes difficult, responsibilities become unclear, and reporting becomes slow and less reliable. Accordingly, this project proposes a unified governance platform that centralizes operations, strengthens traceability, and enables evidence-based monitoring through standardized workflows and a single source of truth.
+
+\section{Problem Statement}
+Technical services are essential for daily university operations. However, in many environments, support requests and bookings are handled through fragmented channels such as email, chat messages, paper forms, and spreadsheets. Industry studies indicate that fragmented IT Service Management (ITSM) environments can increase Mean Time to Resolve (MTTR) by up to 30\% due to context-switching and lost request histories \cite{bosu_it_service_desk_2019}. In the context of university operations, this decentralization precipitates significant operational inefficiencies, resulting in incomplete audit trails, ambiguous ownership, and the inability to quantitatively measure service level agreement (SLA) compliance. 
+
+Furthermore, facility readiness and asset tracking suffer without a centralized registry. Repeated failures become more likely, troubleshooting slows down, and preventive planning is severely limited. Because dashboards and performance indicators rely on consistent operational data, scattered information renders reporting manual, slow, and untrustworthy. Consequently, technical support transitions from a governed, measurable service into an ad-hoc, reactive function.
+
+\section{Clear Statement of Objectives}
+The objectives of the \textit{Digital Governance Platform for Technical Services} address operational challenges caused by fragmented communication and scattered records. The objectives are summarized in Figure~\ref{fig:objectives} and explained below.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{obj.png}
+\caption{Project Objectives}
+\label{fig:objectives}
+\end{figure}
+\FloatBarrier
+
+\begin{enumerate}
+    \item \textbf{Improve the user experience for all users}\\
+    Provide a clear, simple experience for Students, Academic Staff, and Technical Staff to submit requests, receive updates, and confirm closure through one platform.
+
+    \item \textbf{Ensure full tracking from request submission to closure}\\
+    Maintain complete records for every request and booking, including categorization, ownership, timestamps, actions taken, and final outcomes.
+
+    \item \textbf{Strengthen accountability and support SLA monitoring}\\
+    Ensure each ticket has a clear owner and status at all times, enabling monitoring of response and resolution performance.
+
+    \item \textbf{Create a centralized registry for assets and readiness}\\
+    Provide a reliable registry for facilities and technical assets, including readiness indicators and fault/maintenance history.
+
+    \item \textbf{Provide reliable dashboards and reports}\\
+    Generate dashboards and reports directly from system records, supporting operational monitoring and continuous improvement.
+
+   \item \textbf{Reduce avoidable tickets through AI-assisted first-line support}\\
+    A significant share of support requests describe problems that already have documented solutions --- Wi-Fi dropping, a projector not switching inputs, a login portal showing a familiar error. An AI chatbot that walks users through those solutions first, and only escalates to a formal ticket when it genuinely cannot help, reduces unnecessary workload on technical staff and gets users back on track faster.
+
+    \item \textbf{Enable campus-wide access through mobile and QR-code integration}\\
+    University work happens on the move. Students notice broken equipment mid-session; technical staff diagnose faults across multiple buildings. A mobile application ensures that reporting and tracking are never more than a phone tap away, while QR codes on assets and rooms eliminate the friction of manually identifying which device or space a ticket refers to.
+\end{enumerate}
+
+\section{Methodology}
+This project follows an analysis-and-design methodology to produce an MVP-level representation of the \textit{Digital Governance Platform for Technical Services}. The analysis-and-design approach was deliberately selected to mitigate implementation risk; by strictly focusing on requirements engineering and architectural modeling prior to coding, we ensure that complex governance workflows are structurally sound before GP2 development begins. Design validation is conducted through traceability matrices, heuristic evaluations of wireframes, and sequence diagram walkthroughs to verify data integrity. Phases 1 to 4 below were carried out in Graduation Project I (GP1); Phase 5, implementation and testing, was carried out in Graduation Project II (GP2).
+
+\subsection{Phase 1: Scope Definition and Platform Structuring}
+First, we defined the platform scope based on the Technical Environment Unit (TEU) operational needs described in this report. The scope was structured into five governed service areas: (1)~technical support ticketing, (2)~lab and facility booking management, (3)~facility and asset readiness tracking, (4)~mobile application access for on-the-go use, and (5)~AI-assisted first-line troubleshooting backed by a maintained knowledge base. We also clarified the boundaries of GP1 as an analysis-and-design deliverable, ensuring that the documented artifacts remain implementation-ready for GP2.
+
+\subsection{Phase 2: Requirements Specification}
+Next, we translated the platform scope into structured requirements that define what the system must support. Requirements were specified in three layers as presented in Chapter 3:
+\begin{itemize}
+    \item \textbf{User Requirements:} role needs and expectations for Students, Academic Staff, and Technical Staff.
+    \item \textbf{Functional Requirements:} system capabilities such as authentication, role-based access control, ticket lifecycle, booking workflow, readiness updates, and reporting.
+    \item \textbf{Non-Functional Requirements:} governance-oriented qualities including security/privacy, auditability, usability, reliability, maintainability, and performance.
+\end{itemize}
+This step ensures that the platform design is measurable, traceable, and aligned with governance outcomes such as accountability, controlled workflows, and reportability.
+
+\subsection{Phase 3: System Design and Modeling}
+After requirements were defined, we produced the system design artifacts that validate feasibility and consistency across modules (Chapter 4). The design work includes:
+\begin{itemize}
+    \item \textbf{System Architecture:} a web-based client--server structure with centralized records to support traceability and reporting.
+    \item \textbf{Database and Data Model Design:} ERD and class diagram to confirm entities, relationships, and workflow-driven data structures.
+    \item \textbf{System Models:} use case diagram and sequence diagrams to validate role interactions and auditable workflow steps.
+\end{itemize}
+These models ensure that ticket and booking lifecycles, ownership, timestamps, and status transitions are consistently represented in both the application logic and the database design.
+
+\subsection{Phase 4:  UI/UX Representation (Wireframes)}
+Finally, we created an MVP-level UI/UX representation through wireframes to validate the usability of the proposed workflows. The wireframes provide a clear view of:
+(1) the login and role entry experience,
+(2) ticket submission and tracking screens,
+(3) booking request and calendar visibility,
+and (4) the operational workspace for Technical Staff.
+This phase confirms that required inputs are captured, navigation is clear, and the user journeys align with the functional requirements.
+
+\subsection{Phase 5: Implementation and Testing (GP2)}
+In GP2, the design produced in the previous phases was implemented and verified. The platform was built in small vertical slices, each covering one workflow from the database to the user interface, and every slice was accompanied by automated tests traced to the functional and non-functional requirements of Chapter~3. The system was then verified through unit, integration, system, performance and security testing. Chapter~5 describes the implementation, Chapter~6 presents the testing and its results, and Chapter~7 concludes the report.
+
+
+
+\section{Project Plan}
+This section presents the project plan developed for Graduation Project I. It summarizes the main tasks, their planned timing across the semester weeks, and the sequencing from initial scoping and literature review to requirements analysis and system design. The plan serves as a baseline for tracking progress and ensuring deliverables are completed within the course timeline. This plan covers Graduation Project I deliverables (analysis and design) rather than full implementation.
+
+\subsection{Identified Tasks and Work Plan}
+\begin{table}[H]
+\centering
+\caption{Work Plan (GP1)}
+\label{tab:workplan}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{p{0.70\linewidth} p{0.24\linewidth}}
+\toprule
+\textbf{Task} & \textbf{Planned Weeks} \\
+\midrule
+Project outlines (scope, objectives, methodology, planning) & 1--2 \\
+Literature review and related work & 3--5 \\
+Analysis: requirements, users, and use cases & 6--9 \\
+System design: architecture, ERD, models, and wireframes & 10--12 \\
+Conclusion, final review, formatting, and references & 13--14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\subsection{Gantt Chart}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{gant1.png}
+\caption{Gantt Chart for Graduation Project I (Analysis and Design).}
+\label{fig:gantt}
+\end{figure}
+\FloatBarrier
+
+%========================
+% Chapter 2
+%========================
+\chapter{Background and Overview of Related Work}
+
+\section{Background and Governance Context}
+University operational units responsible for technical services (e.g., IT support, laboratory readiness, and facility booking) typically operate under high request volumes, time constraints, and frequent context switching. In practice, many universities still manage these workflows across fragmented channels such as emails, messaging applications, spreadsheets, and paper-based forms. This fragmentation is not only an operational issue; it is also a governance issue. When records are dispersed, the organization loses end-to-end traceability (who requested what, when, who handled it, what actions were taken, and what evidence supports closure), and reporting becomes slow, manual, and less reliable.
+
+Saudi Arabia’s current digital transformation direction reinforces the opposite operating model: unified records, standardized workflows, and measurable performance. National digital government directions emphasize moving beyond simple digitization toward improving service maturity through governance, standardization, and performance measurement \cite{dga_strategy_2023_2030,dga_annual_report_2023}. In parallel, legal and regulatory constraints around personal data introduce practical system design requirements in environments where requests and histories may be linked to individuals. The Saudi Personal Data Protection Law (PDPL) frames expectations around lawful processing, accountability, and controlled access, which directly translates to platform-level requirements such as role-based access control, audit logs, and data minimization \cite{pdpl_saudi_2021}.
+
+Accordingly, this project situates the proposed \textit{Digital Governance Platform for Technical Services} as a governance-oriented operational system. Its primary value comes from converting daily service transactions (tickets, bookings, asset readiness updates, maintenance actions) into a trusted operational dataset that can support: (i) consistent execution, (ii) auditable accountability, and (iii) KPI-ready reporting. This framing is especially relevant for a university technical services unit because service failures (e.g., lab downtime, equipment faults, and booking conflicts) directly impact teaching delivery, student experience, and institutional reliability.
+
+\subsection{IT Service Management (ITSM) and Ticketing Systems}
+IT Service Management (ITSM) provides a disciplined approach to designing, delivering, and improving IT-enabled services through defined processes, controlled workflows, and continual measurement. A core premise in standards-based service management is that service delivery must be managed through repeatable practices rather than informal coordination. ISO/IEC 20000-1 is widely used as a requirements baseline for establishing and improving a service management system, reinforcing governance concepts such as process control, responsibility assignment, and monitoring and review \cite{iso20000_1_2018}.
+
+Within ITSM, ticketing systems function as the operational layer that captures and structures service demand. Rather than treating requests as messages or ad-hoc tasks, ticketing systems encode them into records with a lifecycle, ownership, timestamps, and closure evidence. Common ITSM-aligned practices typically supported by ticketing workflows include:
+\begin{itemize}
+    \item \textbf{Incident management:} restoring normal service quickly when failures occur.
+    \item \textbf{Service request management:} fulfilling standard requests through controlled steps.
+    \item \textbf{Problem management:} reducing recurrence by identifying patterns and root causes.
+    \item \textbf{Knowledge management:} documenting solutions and reusing proven fixes.
+\end{itemize}
+
+For a university technical services unit, ticketing is not limited to traditional “IT helpdesk” work. Many operational interactions can be governed as tickets: lab incidents, classroom equipment faults, access/setup requests, and readiness-related tasks. In a governance-oriented platform, the ticket becomes the unit of accountability: it links the requester, location context (lab/facility), associated assets, assigned technical staff, action history, and closure evidence. This is essential to move from “work done” to “work done and provable,” which is the core distinction between operational execution and operational governance.
+
+\subsection{SLA Monitoring and Service Quality Measurement}
+Governance-oriented service operations typically require measurement to ensure that workflows are not only executed but controlled and improved. Service Level Agreements (SLAs), or internally defined service targets, operationalize measurement through metrics such as response time and resolution time. Standards-based service management emphasizes monitoring and measurement as necessary conditions for control and continual improvement \cite{iso20000_1_2018}.
+
+In practical terms, SLA monitoring requires two design foundations:
+\begin{enumerate}
+    \item \textbf{A controlled lifecycle with clear timestamps.} Each transition (created, assigned, in progress, resolved, closed) must be timestamped to compute response and resolution times reliably.
+    \item \textbf{A classification model aligned with priority and service criticality.} A “lab-down” incident should not be treated the same as a low-impact request; classification drives prioritization and escalation logic.
+\end{enumerate}
+
+Typical SLA-oriented indicators that the proposed platform is designed to support include:
+\begin{itemize}
+    \item First response time (time until initial meaningful technical response),
+    \item Resolution time / mean time to resolve (MTTR),
+    \item Backlog size and backlog aging (unresolved work accumulation),
+    \item Reopen rate (quality signal for premature closure),
+    \item Compliance percentage against defined targets,
+    \item Workload distribution (by technician, category, and facility).
+\end{itemize}
+
+In the context of the proposed platform, SLA monitoring is not introduced as an abstract metric exercise; it is used to protect teaching continuity and reduce operational disruption. The design therefore treats SLA fields, lifecycle timestamps, and consistent status definitions as \textit{data governance controls} that enable measurable oversight.
+
+\subsection{Asset Management and CMDB-Style Readiness Tracking}
+Asset management literature distinguishes between simple inventories (what assets exist and where) and configuration-oriented management that models relationships and operational impact. In technical services environments, asset governance is essential because recurring faults often originate from repeated failures in the same device class, the same location, or unresolved environmental causes. ISO 55000 frames asset management as a lifecycle-oriented discipline that strengthens accountability, risk management, and efficiency through structured practices \cite{iso55000_2014}.
+
+In a university setting, asset readiness tracking is operationally meaningful only when it is connected to service workflows. The proposed platform therefore treats assets and facilities as governed entities that must be linkable to:
+\begin{itemize}
+    \item tickets (fault reports, maintenance actions, incident patterns),
+    \item locations (labs/facilities/rooms with stable identifiers),
+    \item readiness states (ready / not ready / degraded, with notes and timestamps),
+    \item maintenance history (what was done, by whom, and when).
+\end{itemize}
+
+This linkage converts asset information into actionable governance answers such as:
+\begin{itemize}
+    \item Which labs are currently non-ready and what evidence supports this status?
+    \item Which assets demonstrate high recurrence and should be prioritized for replacement?
+    \item What fixes were applied previously and were they effective?
+\end{itemize}
+
+Thus, the asset registry in the proposed platform is not designed as a standalone list; it is designed as a reference model that enables traceability across tickets and readiness reporting.
+While enterprise CMDBs track complex server network topologies, this framework is adapted for a university context by simplifying relationships to map physical lab assets (e.g., projectors, PCs) directly to facility readiness states. This prioritizes location-based fault tracking and preventive maintenance over enterprise IT network dependencies.
+
+\subsection{Lab and Facility Booking Systems and Resource Scheduling}
+Facility and laboratory booking systems address a recurring operational risk in university environments: scheduling conflicts and invisible constraints. Informal booking practices can produce overlapping reservations, unclear approvals, and last-minute disputes. A governed booking workflow typically introduces three necessary capabilities:
+\begin{enumerate}
+    \item \textbf{Availability visibility:} stakeholders can see approved bookings and capacity constraints.
+    \item \textbf{Conflict prevention:} the system enforces non-overlapping reservations for the same facility/time window.
+    \item \textbf{Accountable decisions:} approvals/rejections are recorded with timestamps and reasons.
+\end{enumerate}
+
+However, the key design gap in many practical deployments is \textit{disconnection}. Booking is often deployed as a calendar tool that does not connect to operational readiness or technical setup requirements. In contrast, the proposed platform treats booking as a governed workflow that can reference readiness and technical requirements. For example, a booking request can be evaluated against a facility readiness state and can trigger a preparatory technical ticket when special requirements are declared. This design moves booking from “calendar coordination” to “operational governance,” ensuring that bookings become feasible, not merely scheduled.
+
+\subsection{Dashboards and Reporting for Operational Decision-Making}
+Dashboards and reporting are governance mechanisms because they convert operational activity into oversight and decision support. Governance frameworks emphasize monitoring as a pillar of control; COBIT, for example, frames governance as requiring measurable oversight of processes and outcomes \cite{isaca_cobit2019}. In operational contexts, reporting is only as credible as the underlying data capture. When records are scattered and status definitions are inconsistent, dashboards become manual and contested.
+
+For the proposed platform, dashboards are a direct output of disciplined operational records. The design is intended to support dashboards such as:
+\begin{itemize}
+    \item ticket volume and categories by week/month,
+    \item SLA compliance trends and backlog aging,
+    \item most affected facilities and high-recurrence assets,
+    \item workload distribution across technical staff,
+    \item booking utilization and rejected/conflict attempts.
+\end{itemize}
+
+This aligns with the project’s governance framing: operational execution produces operational evidence, and operational evidence enables continuous improvement. The literature consistently recognizes the cost and risk of poor-quality operational data, reinforcing the need to treat data quality as a first-class design requirement rather than an afterthought \cite{redman_bad_data_2016}.
+
+\section{Analysis of Related Work}
+Related solutions typically fall into four broad categories:
+
+\subsection{Ticketing- and ITSM-Centered Platforms}
+Enterprise platforms such as \textbf{ServiceNow} and \textbf{Jira Service Management} are strong in workflow control, SLA tracking, escalation, and reporting. Their limitation in university technical services contexts is that non-IT workflows (facility booking and readiness governance) require heavy, costly customization.
+
+\subsection{Asset Management / CMDB-Centered Platforms}
+Tools like \textbf{Snipe-IT} and \textbf{Lansweeper} excel at inventory, lifecycle, and maintenance history. However, they provide weaker user-facing request journeys unless integrated with a ticketing workflow engine.
+
+\subsection{Booking and Scheduling Platforms}
+Scheduling tools such as \textbf{Microsoft Bookings} and \textbf{Skedka} provide availability visibility and conflict prevention but lack robust incident tracking, audit trails, or SLA measurement.
+
+\subsection{Fragmented Local Practices (Email/Spreadsheets/Messaging)}
+This remains common in practice. It is easy to start and requires minimal tooling, but it repeatedly produces the core failures this project targets: duplicated records, inconsistent statuses, weak traceability, and slow reporting.
+
+\subsection{Key Gap: Cross-Module workflow visibility}
+Across these solution classes, the recurring gap is cross-module traceability. Organizations may operate a ticketing tool, a booking calendar, and an asset spreadsheet, yet still lack a unified view connecting:
+\[
+\textit{ticket} \rightarrow \textit{facility} \rightarrow \textit{asset} \rightarrow \textit{booking impact} \rightarrow \textit{closure evidence}.
+\]
+The proposed \textit{Digital Governance Platform for Technical Services} targets this gap by design. It treats unified data and standardized workflows as the “single source of truth” required for governance: the platform is designed to make system records linkable, auditable, and KPI-ready.
+
+Additionally, because university service platforms store personal identifiers (requester identity, contact details, and histories), privacy becomes a structural constraint rather than a policy statement. PDPL requirements therefore reinforce the need to embed role-based access control, audit logs, and disciplined access boundaries into the platform design \cite{pdpl_saudi_2021}.
+
+Table~\ref{tab:solution-categories} compares the solution categories qualitatively. The governance-support ratings are the team's judgement of how well each category supports controlled lifecycles, audit trails and service measurement, based on the characteristics described above; they are not the result of a measured benchmark, and the rating of the proposed platform reflects its design targets.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of Existing Solution Categories}
+\label{tab:solution-categories}
+\begin{tabular}{|p{3.2cm}|p{3.2cm}|p{3.2cm}|p{2.6cm}|}
+\hline
+\textbf{System Type} & \textbf{Strengths} & \textbf{Weaknesses} & \textbf{Governance Support} \\
+\hline
+
+ITSM Platforms &
+Strong workflow control, SLA tracking, reporting &
+Booking/readiness workflows require customization &
+Strong \\
+\hline
+
+Asset Management Systems &
+Excellent inventory and lifecycle management &
+Limited user-facing request workflows &
+Moderate \\
+\hline
+
+Booking Systems &
+Good scheduling and conflict prevention &
+Weak auditability and incident tracking &
+Weak \\
+\hline
+
+Fragmented Tools (Email/Sheets) &
+Easy to start and low setup cost &
+Poor traceability and duplicated records &
+Very Weak \\
+\hline
+
+\textbf{Proposed Platform} &
+Unified ticketing, booking, readiness, \textbf{mobile app, AI chatbot, QR-code asset identification} &
+Requires custom implementation effort &
+\textbf{Strong (design target)} \\
+\hline
+
+\end{tabular}
+\end{table}
+
+\section{Overview of Implementation Tools and Design Implications}
+Implementation approaches for governance-oriented technical services platforms typically follow one of three directions. This section does not commit to a specific product choice; rather, it highlights implications that informed the project’s design decisions.
+
+\subsection{Adopting an Enterprise ITSM Platform}
+Commercial ITSM platforms provide mature workflow engines, SLA governance, knowledge bases, and reporting. They can accelerate deployment but may require customization to model university-specific booking and readiness workflows as first-class modules. Cost and vendor dependency are common constraints in academic environments.
+
+\subsection{Using Open-Source Service Desk and Asset Tools}
+Open-source platforms can provide ticketing and asset tracking with cost control and local hosting. However, analytics, UX quality, and cross-module integration maturity vary significantly, and the total cost may shift toward configuration and maintenance effort.
+
+\subsection{Building a Custom Web-Based Platform}
+A custom platform can model workflows exactly as required: multi-role portals, integrated ticketing + booking + readiness, and dashboards aligned with internal KPIs. For this project, the design implications derived from the literature and governance context are:
+\begin{itemize}
+    \item \textbf{Workflow discipline:} controlled states, transitions, ownership, and SLA clocks.
+    \item \textbf{Centralized data model:} shared entities across modules (users, tickets, facilities, assets, bookings).
+    \item \textbf{KPI-ready schema:} timestamps, categories, priorities, and consistent status definitions.
+    \item \textbf{Governance controls:} role-based access control, audit trails, and privacy-aware data exposure \cite{pdpl_saudi_2021}.
+\end{itemize}
+
+\subsection{AI-Assisted Troubleshooting and Knowledge Management}
+
+Modern service desks increasingly recognize that a large share of tickets describe problems with documented solutions. Rather than routing every complaint straight to a technician, an AI-powered chatbot can offer first-line guidance --- searching a structured knowledge base, presenting step-by-step fixes, and only escalating when automated help genuinely fails. For common university issues like Wi-Fi drops, projector input switching, login portal errors, or printer configuration, this means most users get a resolution in minutes without creating a ticket at all.
+
+When escalation is necessary, the chatbot does not leave the user empty-handed. Everything gathered during the conversation --- the symptom description, every step already tried, any screenshots uploaded, the urgency level, and the location --- is packaged into a pre-filled ticket form. The user reviews it, makes any corrections, and submits in one tap. This eliminates duplicate data entry and ensures technical staff receive full context from the first moment they open the ticket.
+
+The quality of this system depends entirely on the knowledge base behind it. Technical staff must be able to add articles when novel problems are solved, retire outdated ones, and flag resolved tickets as candidates for new entries. The chatbot grows smarter over time not through magic but through disciplined knowledge maintenance --- the same practice that ITSM has always recommended, now made practical through a conversational interface.
+
+\subsection{Mobile Access and QR-Code-Based Asset Identification}
+
+Campus environments are inherently mobile. Students move between labs and lecture halls throughout the day; technical staff cover multiple buildings without returning to a desk between tasks. A platform that requires a desktop to submit a ticket or update a status will see inconsistent adoption the moment things get busy --- and things in a technical services environment are always busy.
+
+A dedicated mobile application addresses this directly. Ticket submission, status tracking, booking requests, push notifications, and on-site asset management should all work from a phone, not just from a browser. Offline ticket drafts that synchronise when connectivity is restored handle the reality that campus Wi-Fi is not always reliable in every corner of every building.
+
+QR codes on assets and rooms close a different but related gap: the disconnect between a physical device and its digital record. When a technician arrives at a reported fault, they need to know which database entry corresponds to the machine in front of them. Reading a serial number, opening the system, and typing a long string is slow and error-prone in a busy lab. Scanning a printed label takes one second and opens the full record --- readiness status, maintenance history, and all linked tickets --- immediately. For students submitting tickets, the same scan auto-populates the asset and location fields so they do not have to describe the equipment in words.
+
+%========================
+% Chapter 3 (Analysis) — Data Gathering and Contextual User Analysis
+%========================
+\chapter{Analysis}
+
+\section{Data Gathering and Contextual User Analysis}
+In GP1, there was no unified platform within the Technical Environment Unit (TEU) that could be used as a structured operational record (such as ticket logs, SLA timestamps, or booking history). Accordingly, the data gathering activities focused on understanding the operational reality from two complementary perspectives: (1) tracing actual service workflows through operational scenarios representing the most frequent user journeys (support ticket submission and facility booking) in order to identify breakdowns in follow-up and responsibility tracking, and (2) analyzing user needs by role to determine the minimum set of data that must be enforced in forms and interfaces to enable effective handling without repeated clarification. To ensure that the findings were not anecdotal, the analysis was supported by benchmark indicators drawn from published higher-education digital experience reports issued by reputable organizations.
+
+To ground the analysis in measurable evidence, findings from the \textit{Jisc Digital Experience Insights} surveys for higher education students were used. The results indicate that a substantial proportion of students experience digital infrastructure challenges that directly translate into higher support demand and repeated follow-up. For example, the survey reported that \(60\%\) of students experienced difficulties with Wi-Fi connectivity, while \(37\%\) lacked access to suitable devices or equipment for effective study. At the same time, \(77\%\) of students rated the digital support provided by their institutions as above average \cite{jisc_dei_students_he_2025}. In a consistent manner, the \textit{Jisc} survey of higher education teaching staff highlights ongoing constraints in digital enablement during teaching activities. The report shows that \(55\%\) of teaching staff experienced Wi-Fi-related issues, \(47\%\) faced difficulties accessing digital platforms or systems, and \(35\%\) encountered teaching problems due to the lack of a suitable device. Only \(17\%\) of respondents indicated that they had sufficient time to explore and experiment with digital tools \cite{jisc_dei_teaching_staff_he_2025}. While primary data collection (e.g., direct observation) was limited by the absence of digital logs in the current fragmented TEU environment, secondary data from Jisc provides an external reference baseline. Because the Jisc surveys were conducted at UK institutions, they are not local measurements of the Faculty of Computing and Information Technology (FCIT); instead, they provide an external reference point for common digital support challenges in higher education environments. These indicators are not used to evaluate TEU performance directly; rather, they provide contextual evidence that pressures such as high support demand, fragmented follow-up, and status ambiguity are recurring patterns in higher education environments and therefore must be treated as structural design constraints.
+
+To further contextualize the issue of multi-channel service intake, insights were also drawn from a service desk evaluation case study, which demonstrates that receiving requests through parallel channels (e.g., email alongside a service portal) increases coordination overhead unless strict logging and update discipline is enforced \cite{bosu_it_service_desk_2019}. In addition, governance principles embedded in service management standards such as ISO/IEC 20000-1 emphasize the necessity of controlled request lifecycles, clear responsibility assignment, and documented actions that enable measurement and continuous review \cite{iso20000_1_2018}. Based on these insights, the outcomes of the data gathering phase were translated into explicit system requirements within this document, including role-based access control (RBAC), standardized lifecycle states with preserved timestamps, auditable update histories, and enforced minimum data fields in core submission forms (Submit Ticket and Booking Request) to ensure data quality from the point of entry.
+
+As a result of this workflow tracing and contextual user analysis, role-specific needs were articulated directly within the system design. Students require a fast submission experience with a minimum set of mandatory fields, clear status meanings, and a chronological update history that reduces repeated follow-up. Academic staff require bookings that support planning certainty, including calendar-based availability, conflict prevention, and explicit decisions recorded with reasons and timestamps. Technical staff require an operational workspace that supports control and accountability, including a filterable ticket queue, complete contextual detail, assignment and reassignment with preserved history, structured updates, and disciplined closure with resolution summaries and preserved timestamps. These findings directly shaped the GP1 outputs in three directions: defining the platform scope around the most impactful modules (ticketing, booking, and facility/asset readiness), deriving governance-oriented functional and non-functional requirements, and producing an MVP-level representation (wireframes and diagrams) that reflects the most frequent user journeys with disciplined data capture and status control, enabling measurable evaluation in GP2.
+
+
+
+%========================================================
+\section{Requirement Specification}
+This section translates the analysis into structured requirements. We first describe the user requirements and personas to clarify who the system serves and why. We then present the system functional requirements, followed by non-functional requirements that ensure quality, safety, and usability.
+
+%--------------------------------------------------------
+\subsection{User Requirements}
+
+\subsubsection{User Categories}
+The platform supports three user categories:
+\begin{enumerate}
+  \item \textbf{Student:} submits technical support tickets when issues occur and tracks progress until closure.
+  \item \textbf{Academic Staff:} submits technical support tickets, requests bookings for labs/facilities, and tracks outcomes.
+  \item \textbf{Technical Staff:} handles tickets, updates progress, records resolution, manages booking decisions, and maintains readiness records.
+\end{enumerate}
+
+\subsubsection{User Characterization}
+\begin{enumerate}
+  \item \textbf{Students} need a simple interface, minimal form complexity, and fast visibility of ticket updates.
+  \item \textbf{Academic Staff} need predictable workflows, calendar-based booking visibility, and clear approval/rejection outcomes.
+  \item \textbf{Technical Staff} need structured queues, sufficient context (location, urgency, details), efficient update tools, and preserved histories for reporting and recurring issue analysis.
+\end{enumerate}
+
+% Persona tables styling
+\newcommand{\personaitemize}{\begin{itemize}[leftmargin=*,nosep]
+}
+\def\endpersonaitemize{\end{itemize}}
+
+\subsubsection{User Personas}
+This subsection presents representative personas that reflect real stakeholders of the platform. Personas help keep requirements user-centered and ensure workflows match campus realities.
+
+\begin{table}[H]
+\centering
+\caption{Persona 1: Student}
+\label{tab:persona-student}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}p{2.7cm} X@{}}
+\toprule
+\textbf{Persona Photo} & \includegraphics[width=2.2cm]{stu.png} \\
+\midrule
+\textbf{Identity} &
+\personaitemize
+  \item \textbf{Name:} fisal Al-Qahtani
+  \item \textbf{Role:} Undergraduate Student (lab-based courses)
+  \item \textbf{Context:} Uses lab devices, Wi-Fi, and classroom equipment during scheduled sessions.
+\endpersonaitemize
+\\
+\textbf{Status} & \textbf{Primary Client} \\
+\midrule
+\textbf{Goals and Tasks} &
+\textbf{Experience \& Technical Skills:}
+\personaitemize
+  \item Comfortable with web forms and mobile browsing.
+  \item Prefers fast steps with clear confirmations.
+\endpersonaitemize
+\textbf{Goals \& Tasks:}
+\personaitemize
+  \item Try the AI chatbot first when something breaks --- it usually has a quick fix.
+  \item If the chatbot cannot help, submit the pre-filled ticket it prepares with one tap.
+  \item Scan the QR code on a broken device so the ticket automatically identifies the equipment and location.
+  \item Attach a screenshot or photo to show the problem rather than describe it.
+  \item Track ticket progress from his phone without having to visit the IT desk.
+  \item Confirm closure and rate the service once the issue is resolved.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Environment} &
+\textbf{A Typical Day:}
+\personaitemize
+  \item Attends lectures and labs with limited time between sessions.
+  \item Issues may appear suddenly and disrupt lab work.
+  \item Needs quick visibility of progress and expected resolution.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Frustrations} &
+\personaitemize
+  \item Having to physically walk to the IT desk to ask if a ticket is being worked on.
+  \item Losing track of urgent requests buried inside WhatsApp groups or verbal complaints.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Quote} & \emph{``I want to scan the broken device, get a quick fix suggestion, and if that doesn't work, have the ticket basically fill itself out.''} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\caption{Persona 2: Academic Staff}
+\label{tab:persona-academic}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}p{2.7cm} X@{}}
+\toprule
+\textbf{Persona Photo} & \includegraphics[width=2.2cm]{dr.png} \\
+\midrule
+\textbf{Identity} &
+\personaitemize
+  \item \textbf{Name:} Dr. Rawan Al-Mutairi
+  \item \textbf{Role:} Lecturer (Information Systems)
+  \item \textbf{Context:} Runs lab sessions and schedules assessments that depend on facility readiness.
+\endpersonaitemize
+\\
+\textbf{Status} & \textbf{Primary Client} \\
+\midrule
+\textbf{Goals and Tasks} &
+\textbf{Experience \& Technical Skills:}
+\personaitemize
+  \item Uses university systems regularly (LMS, portals, scheduling).
+  \item Expects calendar visibility and clear outcomes.
+\endpersonaitemize
+\textbf{Goals \& Tasks:}
+\personaitemize
+  \item Report equipment failures from her phone during a session without leaving the room.
+  \item Use the AI chatbot for quick guidance on common issues before committing to a formal ticket.
+  \item Request lab bookings from her phone with the date, time, and any special requirements included.
+  \item Check the booking calendar before choosing a slot to avoid conflicts before they happen.
+  \item Receive a clear approval or rejection with a stated reason so she can plan an alternative.
+  \item Modify or cancel booking requests when her teaching schedule changes.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Frustrations} &
+\personaitemize
+  \item Booking a lab, only to arrive and find the projector is broken and no one reported it.
+  \item Uncertainty regarding whether a booking request will be approved in time for class preparation.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Quote} & \emph{``A clear calendar and a decision I can actually act on --- that's all I'm asking for. Oh, and being able to do all of it from my phone.''} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\caption{Persona 3: Technical Staff}
+\label{tab:persona-technical}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}p{2.7cm} X@{}}
+\toprule
+\textbf{Persona Photo} & \includegraphics[width=2.2cm]{tech.png} \\
+\midrule
+\textbf{Identity} &
+\personaitemize
+  \item \textbf{Name:} Fahad Al-Harbi
+  \item \textbf{Role:} TEU Technical Support Engineer
+  \item \textbf{Context:} Manages daily support workload across multiple labs and facilities.
+\endpersonaitemize
+\\
+\textbf{Status} & \textbf{Secondary Client (Operational Owner)} \\
+\midrule
+\textbf{Goals and Tasks} &
+\textbf{Experience \& Technical Skills:}
+\personaitemize
+  \item Skilled in issue diagnosis and operational coordination.
+  \item Prefers structured workflows and complete ticket context.
+\endpersonaitemize
+\textbf{Goals \& Tasks:}
+\personaitemize
+  \item Review the prioritised ticket queue each morning including context from any chatbot session that preceded the ticket.
+  \item Scan the QR code on an asset to see its full history before touching it --- no serial number hunting.
+  \item Update ticket status and add progress notes from his phone while working on-site.
+  \item Close tickets with a proper resolution summary and timestamps.
+  \item Approve or reject booking requests with a clear recorded reason.
+  \item Add new knowledge base articles when he solves something for the first time.
+  \item Maintain readiness records and update facility status as conditions change.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Frustrations} &
+\personaitemize
+  \item Losing track of urgent requests buried inside WhatsApp groups and verbal complaints.
+  \item Closing a ticket only to have it reopened because the user didn't understand the fix.
+\endpersonaitemize
+\\
+\midrule
+\textbf{Quote} & \emph{``Scanning the QR and seeing three months of history in two seconds --- that's the difference between a guessing game and actually knowing what's wrong.''} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+%========================================================
+\subsection{Functional Requirements}
+\begin{enumerate}
+\item The system shall provide secure authentication for all users.
+\item The system shall support three user roles: Student, Academic Staff, and Technical Staff.
+\item The system shall enforce role-based access control for pages, actions, and records.
+
+\item The system shall allow Students and Academic Staff to submit technical support tickets through the platform.
+\item The system shall require ticket fields including title, category, urgency/priority, and description.
+\item The system shall support rich file attachments on tickets. Users may upload screenshots, photos, and documents as evidence alongside any ticket. Each ticket may carry up to five attachments with a maximum of 10~MB per file. Image attachments shall display a thumbnail preview. File type and size validation shall be enforced at the point of upload.
+\item The system shall generate a unique ticket identifier for each ticket and store it centrally.
+
+\item The system shall support a controlled ticket lifecycle with clear statuses (e.g., New, Assigned, In Progress, Resolved, Closed).
+\item The system shall allow users to view and track the status of their submitted tickets.
+\item The system shall display ticket updates (status changes and notes).
+\item The system shall provide Technical Staff with a ticket queue and a detailed ticket view.
+\item The system shall allow Technical Staff to update ticket status, add progress notes, and record actions taken.
+\item The system shall support ticket closure with a resolution summary and preserved timestamps.
+
+\item The system shall allow users to submit service feedback after ticket resolution.
+\item The system shall allow Academic Staff to submit booking requests for labs/facilities through system.
+\item The system shall require booking fields including facility, date/time window, and special requirements.
+\item The system shall provide a calendar view showing availability and approved bookings.
+\item The system shall prevent conflicting bookings for the same facility and overlapping time windows.
+
+\item The system shall support booking statuses (e.g., Requested, Approved, Rejected, Cancelled).
+\item The system shall allow Technical Staff to approve or reject booking requests with a recorded reason.
+\item The system shall support booking updates (modification/cancellation) with preserved history.
+
+\item The system shall generate basic dashboards/reports from system records.
+
+\item The system shall support notifications in-system  for ticket and booking status changes.
+\item The system shall support searching and filtering tickets and bookings by status, category, priority, facility, and date.
+\item The system shall allow Technical Staff to assign or reassign tickets to specific staff members.
+
+\item The system shall allow Technical Staff to update facility readiness status (Ready/Not Ready) and link readiness updates to facilities where applicable.
+\item The system shall include an AI-powered chatbot to walk users through basic troubleshooting steps using a built-in Knowledge Base.
+\item The system shall automatically draft a support ticket using the chat transcript, attempted fixes, and user screenshots if the AI fails to resolve the issue.
+\item The system shall allow users to scan physical QR codes on lab equipment or room doors to automatically attach the correct location and asset ID to their ticket.
+\item The system shall provide a mobile-optimized interface designed specifically for quick issue reporting and status tracking on the go.
+\end{enumerate}
+
+%========================================================
+\subsection{Non-Functional Requirements}
+\begin{enumerate}
+  \item \textbf{Security and Privacy:} the system shall enforce role-based access control and protect operational records.
+  \item \textbf{Auditability:} the system shall log key actions (creation, assignment, updates, booking decisions, closure).
+  \item \textbf{Usability:} the interface shall be consistent and simple for mixed technical backgrounds.
+  \item \textbf{Performance:} common actions (open record, search, view calendar) shall respond within reasonable time under normal load.
+  \item \textbf{Reliability:} the system shall preserve data integrity and prevent loss of updates during interruptions.
+  \item \textbf{Maintainability:} the system shall be modular to support future expansion and change.
+\end{enumerate}
+
+%========================================================
+\subsection{Requirements for all users}
+This table maps each functional requirement to its target users and the core use case(s) it supports.
+
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+
+\begin{longtable}{@{}
+>{\raggedright\arraybackslash}p{0.7cm}
+>{\raggedright\arraybackslash}p{7.6cm}
+>{\raggedright\arraybackslash}p{2.6cm}
+>{\raggedright\arraybackslash}p{3.0cm}
+@{}}
+\caption{Functional Requirements Traceability}
+\label{tab:req-traceability-long}\\
+\toprule
+\textbf{\#} & \textbf{Functional Requirement } & \textbf{Target Users} & \textbf{Related Use Case(s)} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{\#} & \textbf{Functional Requirement } & \textbf{Target Users} & \textbf{Related Use Case(s)} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1  & The system shall provide secure authentication for all users.
+   & All users & Login \\
+
+2  & The system shall support three user roles: Student, Academic Staff, and Technical Staff.
+   & All users & Login \\
+
+3  & The system shall enforce role-based access control for pages, actions, and records.
+   & All users & Login (Role Access) \\
+
+4  & The system shall allow Students and Academic Staff to submit technical support tickets through the platform.
+   & Student, Academic & Submit Ticket \\
+
+5  & The system shall require ticket fields including title, category, urgency/priority, and description.
+   & Student, Academic & Submit Ticket \\
+
+6  & The system shall allow optional file attachments to be included with tickets.
+   & Student, Academic & Submit Ticket \\
+
+7  & The system shall generate a unique ticket identifier for each ticket and store it centrally.
+   & Student, Academic, Technical & Submit Ticket \\
+
+8  & The system shall support a controlled ticket lifecycle with clear statuses (e.g., New, Assigned, In Progress, Resolved, Closed).
+   & Student, Academic, Technical & Manage Ticket; Track Ticket \\
+
+9  & The system shall allow users to view and track the status of their submitted tickets.
+   & Student, Academic & Track Ticket \\
+
+10 & The system shall display ticket updates (status changes and notes).
+   & Student, Academic & Track Ticket \\
+
+11 & The system shall provide Technical Staff with a ticket queue and a detailed ticket view.
+   & Technical & Manage Ticket (Queue/View) \\
+
+12 & The system shall allow Technical Staff to update ticket status, add progress notes, and record actions taken.
+   & Technical & Manage Ticket (Update) \\
+
+13 & The system shall support ticket closure with a resolution summary and preserved timestamps.
+   & Technical (Requester views) & Manage Ticket (Close); Track Ticket \\
+
+14 & The system shall allow users to submit service feedback after ticket resolution.
+   & Student, Academic & Provide Feedback \\
+
+15 & The system shall allow Academic Staff to submit booking requests for labs/facilities through system.
+   & Academic & Request Booking \\
+
+16 & The system shall require booking fields including facility, date/time window, and special requirements.
+   & Academic & Request Booking \\
+
+17 & The system shall provide a calendar view showing availability and approved bookings.
+   & Academic, Technical & View Booking Calendar \\
+
+18 & The system shall prevent conflicting bookings for the same facility and overlapping time windows.
+   & Academic, Technical & Request Booking (Validation); View Calendar \\
+
+19 & The system shall support booking statuses (e.g., Requested, Approved, Rejected, Cancelled).
+   & Academic, Technical & View Booking \\
+
+20 & The system shall allow Technical Staff to approve or reject booking requests with a recorded reason.
+   & Technical (Academic views) & Approve/Reject Booking \\
+
+21 & The system shall support booking updates (modification/cancellation) with preserved history.
+   & Academic, Technical & Update/Cancel Booking; View Booking \\
+
+22 & The system shall generate basic dashboards/reports from system records.
+   & Technical & Search and Reporting \\
+  23 & The system shall support notifications in-system for ticket and booking status changes. & All users & Track Ticket; View Booking \\
+24 & The system shall support searching and filtering tickets and bookings by status, category, priority, facility, and date. & All users & Search and Track Records \\
+25 & The system shall allow Technical Staff to assign or reassign tickets to specific staff members. & Technical & Manage Ticket (Assign) \\
+26 & The system shall allow Technical Staff to update facility readiness status (Ready/Not Ready). & Technical & Update Readiness \\
+27 & The system shall include an AI-powered chatbot to walk users through basic troubleshooting steps. & Student, Academic & AI Triage \\
+28 & The system shall automatically draft a support ticket using the chat transcript and screenshots if the AI fails. & Student, Academic & Submit Ticket (Auto) \\
+29 & The system shall allow users to scan physical QR codes to automatically attach the correct location and asset ID. & Student, Academic & Scan QR / Submit Ticket \\
+30 & The system shall provide a mobile-optimized interface designed specifically for quick issue reporting. & Student, Academic & Mobile App \\
+31 & The system shall support drag-and-drop file uploads with image previews for ticket evidence. & Student, Academic & Submit Ticket \\ 
+
+\end{longtable}
+\normalsize
+
+
+
+%========================================================
+\section{User Environment}
+The platform is a browser-based system accessible from laptops and mobile devices. It supports time-sensitive campus scenarios where tickets and bookings are tied to scheduled labs, sessions, and events. Since the platform stores operational histories and decisions, role-based access control and system logging are treated as mandatory requirements.
+
+%========================================================
+\section{User Analysis (Use Case)}
+This section summarizes the platform use cases and validates that the core workflows are covered across the three roles.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{\detokenize{Blank diagram.png}}
+\caption{Use Case Diagram.}
+\label{fig:usecase}
+\end{figure}
+\FloatBarrier
+
+\subsection{Core Use Cases}
+\begin{enumerate}
+  \item \textbf{Login:} the user authenticates and enters the platform with role-appropriate access.
+  \item \textbf{Submit Ticket:} Student/Academic Staff submits a support ticket with required details (and optional attachments).
+  \item \textbf{Track Ticket:} the requester views updates and current status until closure.
+  \item \textbf{Manage Ticket:} Technical Staff reviews the queue, updates progress, and records resolution/closure.
+  \item \textbf{Request Booking:} Academic Staff submits a booking request for a lab/facility.
+  \item \textbf{View Booking Calendar:} users view availability and approved bookings.
+  \item \textbf{Approve/Reject Booking:} Technical Staff confirms a decision and records the reason.
+  \item \textbf{Update Readiness:} Technical Staff updates facility readiness where applicable.
+  \item \textbf{Search and Track Records:} Students and Academics search their history; Technical Staff generates operational dashboards.
+  \item \textbf{Interact with AI Assistant:} Users chat with the AI bot to troubleshoot common issues or auto-generate a ticket.
+  \item \textbf{Scan QR Code:} Users scan a physical QR code to automatically identify the broken asset or facility location.
+\end{enumerate}
+%--------------------------------------------------------
+\subsubsection{User Stories}
+User stories describe the platform from the users' perspective. Each story is linked to a persona and mapped to core use cases and functional requirements.
+
+\renewcommand{\arraystretch}{1.2}
+
+\begin{xltabular}{\linewidth}{@{}
+>{\raggedright\arraybackslash}p{1.3cm}
+>{\raggedright\arraybackslash}p{3.6cm}
+>{\raggedright\arraybackslash}X
+>{\raggedright\arraybackslash}p{2.6cm}
+>{\raggedright\arraybackslash}p{2.0cm}
+@{}}
+\caption{User Stories Traceability }
+\label{tab:user-stories}\\
+\toprule
+\textbf{ID} & \textbf{Persona} & \textbf{User Story} & \textbf{Use Case(s)} & \textbf{FR(s)} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{ID} & \textbf{Persona} & \textbf{User Story} & \textbf{Use Case(s)} & \textbf{FR(s)} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+\multicolumn{5}{@{}l}{\textbf{Student Persona (Faisal Al-Qahtani)}}\\
+\midrule
+US-01 & Student &
+As a Student, I want to log in securely so that I can access the platform and protect my requests.
+& UC1 & 1--3 \\
+
+US-02 & Student &
+As a Student, I want to submit a support ticket with clear details (title, category, priority, description) so that the issue can be understood quickly.
+& UC2 & 4--5 \\
+
+US-03 & Student &
+As a Student, I want to attach a screenshot or file so that I can explain the issue clearly without long messages.
+& UC2 & 6 \\
+
+US-04 & Student &
+As a Student, I want to track ticket status and updates so that I know what is happening without manual follow-ups.
+& UC3 & 8--10 \\
+
+US-05 & Student &
+As a Student, I want to confirm ticket closure and submit feedback so that service quality can be improved.
+& UC5 & 13--14 \\
+
+\addlinespace[2mm]
+\multicolumn{5}{@{}l}{\textbf{Academic Staff Persona (Dr. Rawan Al-Mutairi)}}\\
+\midrule
+US-06 & Academic Staff &
+As an Academic Staff member, I want to submit support tickets when teaching is affected so that issues are handled in time for scheduled sessions.
+& UC2 & 4--7 \\
+
+US-07 & Academic Staff &
+As an Academic Staff member, I want to track ticket progress so that I can plan alternatives if needed.
+& UC3 & 8--10 \\
+
+US-08 & Academic Staff &
+As an Academic Staff member, I want to request a lab/facility booking with a date/time window and special requirements so that I can schedule classes and activities properly.
+& UC6 & 15--16 \\
+
+US-09 & Academic Staff &
+As an Academic Staff member, I want to view availability in a calendar so that I can avoid conflicts and select an appropriate time.
+& UC7 & 17--18 \\
+
+US-10 & Academic Staff &
+As an Academic Staff member, I want to see the booking decision and reason so that outcomes are clear and I can adjust my plan.
+& UC8 & 19--20 \\
+
+US-11 & Academic Staff &
+As an Academic Staff member, I want to modify or cancel a booking request so that the platform reflects schedule changes.
+& UC9 & 21 \\
+
+\addlinespace[2mm]
+\multicolumn{5}{@{}l}{\textbf{Technical Staff Persona (Fahad Al-Harbi)}}\\
+\midrule
+US-12 & Technical Staff &
+As a Technical Staff member, I want to view a ticket queue and open detailed tickets so that I can prioritize work and understand issues quickly.
+& UC4 & 11 \\
+
+US-13 & Technical Staff &
+As a Technical Staff member, I want to update ticket status and add progress notes so that requesters receive clear updates.
+& UC4 & 12 \\
+
+US-14 & Technical Staff &
+As a Technical Staff member, I want to close tickets with a resolution summary and timestamps so that closure is consistent and documented.
+& UC4 & 13 \\
+
+US-15 & Technical Staff &
+As a Technical Staff member, I want to approve or reject booking requests with a recorded reason so that booking decisions are controlled and transparent.
+& UC8 & 19--20 \\
+
+US-16 & Technical Staff &
+As a Technical Staff member, I want to update facility readiness status (Ready/Not Ready) and link updates to facilities so that facility status remains accurate.
+& UC9 & 23 \\
+
+US-17 & Technical Staff &
+As a Technical Staff member, I want to view basic dashboards/reports so that I can monitor workload and recurring issues.
+& UC9 & 22 \\
+
+\end{xltabular}
+
+\vspace{0.5mm}
+\noindent\textbf{Use Case Codes:}
+UC1=Login,\;
+UC2=Submit Ticket,\;
+UC3=Track Ticket,\;
+UC4=Manage Ticket,\;
+UC5=Provide Feedback,\;
+UC6=Request Booking,\;
+UC7=View Booking Calendar,\;
+UC8=Approve/Reject Booking,\;
+UC9=Search/Reporting and Readiness.
+
+%========================
+% Chapter 4
+%========================
+\chapter{System Design}
+
+\section{System Architecture}
+This chapter presents the proposed system design for the \textit{Digital Governance Platform for Technical Services}. The design is documented using a set of architectural and modeling views that validate: (1) how the platform is structured as a web-based system, (2) how data is organized to support traceability and reporting, and (3) how key user interactions are handled through consistent workflows.
+
+\subsection{High-Level Architecture}
+The platform is structured as a multi-tier client--server system with two delivery channels: a browser-based web interface and a native mobile application for iOS and Android. The application server handles authentication, role enforcement, workflow processing, AI chatbot orchestration, QR code resolution, and knowledge base queries. A centralized database stores everything: tickets, bookings, facilities, assets, audit logs, chatbot session records, knowledge articles, QR code mappings, and attachment metadata.
+
+Three services extend the original architecture in response to examiner feedback. The \textbf{AI Troubleshooting Module} intercepts the path from user complaint to ticket creation --- it searches the knowledge base, delivers step-by-step guidance, and either closes the session as Resolved or packages the full conversation context into a pre-filled ticket. The \textbf{QR Code Service} maps physical labels on assets and rooms to their database records, enabling instant mobile lookup and auto-populating asset and location fields during ticket submission --- every scan is logged for audit. The \textbf{Mobile Push Service} delivers real-time notifications to the mobile application for ticket and booking status changes, so users never have to actively check for updates.
+
+\subsection{Proposed Technology Stack and Deployment Architecture}
+The frontend web interface uses HTML, CSS, JavaScript, and Bootstrap for responsive role-based screens. The mobile application uses React Native or Flutter for cross-platform iOS and Android support, with offline draft storage and push notification support built in. The backend is built on ASP.NET Core, exposing RESTful APIs consumed by both the web and mobile clients and handling all chatbot orchestration and QR resolution logic. The AI chatbot module connects to a large language model API combined with retrieval-augmented generation (RAG) over the structured knowledge base, so that symptom keywords from the user's description are matched against real documented solutions rather than generated responses. The database uses MySQL or PostgreSQL. File attachments are stored in a dedicated file storage service with type and size validation enforced at the API layer before anything is written to disk.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{highlevel.jpg}
+\caption[High-Level Architecture.]{High-Level Architecture of the Digital Governance Platform for Technical Services. The web interface serves Students, Academic Staff, and Technical Staff through role-based screens. The application server enforces authentication, access control, and workflow logic for tickets, bookings, and readiness updates. All records are stored in a centralized database to ensure end-to-end traceability, consistent status management, and reporting readiness.}
+\label{fig:highlevel}
+\end{figure}
+\FloatBarrier
+
+\section{Database and Data Model Design}
+The database design is structured to reflect the system’s core governed workflows. Tickets and bookings are recorded as lifecycle-based entities with statuses, timestamps, and ownership. Facilities and assets act as the physical context for technical services and provide traceability to location and equipment readiness. Where applicable, records can be linked to enable cross-module visibility (e.g., a ticket linked to a facility and an asset) and to support recurring issue analysis and readiness planning.
+
+\subsection{Entity-Relationship Diagram (ERD)}
+The ERD defines the main database entities and their relationships. It validates that the platform can store and connect tickets, booking requests, facilities, assets, and user roles in a consistent and reportable structure. This is essential for governance because reporting quality depends on disciplined data capture and reliable relationships between records.
+
+The revised design adds four new entities to the original model. \textbf{KnowledgeArticle} stores troubleshooting articles with symptom keywords, step-by-step resolution content, applicable asset or facility category, author, version, and last-reviewed date. \textbf{ChatbotSession} logs the full AI interaction history per session, the resolution outcome (Resolved or Escalated), and the pre-filled ticket context if escalation occurred --- supporting complete audit of every AI interaction. \textbf{QRCode} maps each physical label to an Asset or LabFacility record and captures every scan event with the scanner's user ID, timestamp, and entity ID. \textbf{TicketAttachment} stores attachment metadata including file path, type, size, and upload timestamp, linked to its parent ticket. The Ticket entity itself is extended with two nullable foreign keys: \texttt{chatbot\_session\_id} linking to the session that originated the ticket, and \texttt{qr\_asset\_id} linking to the asset identified by QR scan during submission.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{erd.jpg}
+\caption[Entity-Relationship Diagram (ERD).]{Entity-Relationship Diagram (ERD). The ERD shows how operational records are stored and linked across the platform. Ticket records capture requester information, facility context, optional asset linkage, workflow status, and timestamps. Booking records capture requester information, facility/time window, decision outcomes, and history. Facility and asset registries provide the physical context needed to support readiness tracking and recurring issue analysis.}
+\label{fig:erd}
+\end{figure}
+\FloatBarrier
+
+\subsection{Class Diagram}
+The class diagram provides an object-oriented view of the same concepts, focusing on system structure at the application layer. It helps validate that the application logic can support the workflow-driven nature of tickets and bookings, the linking of records to facilities and assets, and the role-based behavior required by the platform.
+
+The revised diagram adds five new classes alongside the original domain objects. \textbf{MobileApp} handles offline draft storage, QR camera scanning, push notification receipt, and REST API communication from the mobile client. \textbf{AITroubleshootingService} exposes the methods \texttt{startSession()}, \texttt{sendMessage()}, \texttt{retrieveArticles()}, \texttt{resolveSession()}, and \texttt{escalateToTicket(preFilledContext)}, coordinating between the chatbot interface and the knowledge base. \textbf{KnowledgeBase} manages articles through \texttt{addArticle()}, \texttt{updateArticle()}, \texttt{retireArticle()}, \texttt{searchArticles(symptoms)}, and \texttt{flagAsCandidate(ticketId)}. \textbf{QRCodeService} handles \texttt{generateQR()}, \texttt{resolveQR()}, and \texttt{logScan()} to manage the physical-to-digital bridge. \textbf{TicketAttachment} enforces \texttt{validate()} and provides \texttt{getPreview()} for thumbnail display in the ticket form.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{\detokenize{class.png}}
+\caption[UML Class Diagram.]{UML Class Diagram. The diagram summarizes key domain objects (e.g., User, Ticket, Booking, Facility, Asset) and their relationships. It supports implementation planning by clarifying which entities carry workflow state, which hold reference data (facility/asset registries), and how role-based behavior is enforced in the application layer.}
+\label{fig:class}
+\end{figure}
+\FloatBarrier
+
+\section{System Models (Diagrams)}
+\subsection{Use Case Diagram}
+The use case diagram provides a role-based view of the system and confirms that the platform functionality is covered for all three roles: Student, Academic Staff, and Technical Staff. It also validates that the most important user journeys are represented as core services that can be implemented and tested.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{\detokenize{Blank diagram.png}}
+\caption[Use Case Diagram.]{Use Case Diagram. The diagram summarizes the platform’s primary services and how each role interacts with them. Students and Academic Staff submit and track support tickets; Academic Staff also request bookings and view availability. Technical Staff manage ticket handling, workflow updates, booking decisions, and readiness records, ensuring accountability and traceability.}
+\label{fig:usecase-design}
+\end{figure}
+\FloatBarrier
+
+\section{Behavior Design (Sequence Diagrams)}
+Sequence diagrams validate the step-by-step behavior of critical workflows. Each diagram demonstrates how user actions translate into application operations and database updates. This view is important for governance because it confirms that status changes, timestamps, and decision outcomes are captured consistently and remain auditable.
+
+\subsection{Login Flow }
+This sequence shows the shared login process used by all roles. It validates that authentication is handled centrally and that user access is routed to role-appropriate pages and actions.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{seqU.jpg}
+\caption[Sequence Diagram: Login Flow (All Roles).]{Sequence Diagram: Login Flow (All Roles). The user submits credentials through the UI. The application server validates authentication and determines the user role (Student, Academic Staff, or Technical Staff). The system then grants role-based access and loads the appropriate home interface. This flow ensures consistent authentication and controlled access across the platform.}
+\label{fig:seq-login}
+\end{figure}
+\FloatBarrier
+
+\subsection{AI Chatbot and Smart Ticket Escalation Flow}
+This sequence covers the AI-assisted troubleshooting workflow that runs before a ticket is created. The user opens the chatbot from any home screen and describes their problem, either in free text or by selecting a quick-category button (Wi-Fi, Projector, Login, Printer, Lab PC). The AITroubleshootingService extracts symptom keywords and queries the KnowledgeBase for the most relevant articles. The chatbot presents step-by-step guidance and the user works through the steps.
+
+If the issue is resolved, the session is closed as Resolved, no ticket is created, and a positive signal is recorded against the knowledge article that helped. If the issue is not resolved, the user confirms they want to escalate. The chatbot packages the full session context --- the problem description, every step that was already tried, any screenshots uploaded during the conversation, the urgency level, and the reported location --- into a pre-filled ticket payload. The ticket form opens with all fields already populated. The user reviews the content, makes any corrections, and submits in a single action. The created ticket carries a linked \texttt{chatbot\_session\_id} so that technical staff can read the complete chatbot transcript when they open the ticket, without asking the user to repeat themselves.
+
+\subsection{QR Code Scan Flow}
+This sequence covers physical asset and room identification. The user points their phone camera or web camera at a QR label on a device or room door. The QRCodeService resolves the encoded identifier to a database entity --- either an Asset or a LabFacility record. The system opens the full record immediately: name, type, location, current readiness status, last maintenance entry, and all linked tickets. If the user is in the ticket submission flow, the asset and location fields are automatically populated without any typing. The scan event is logged with the user ID, entity ID, and timestamp for audit and usage analytics.
+
+\subsection{Student Ticket Lifecycle}
+This sequence models how a student submits a ticket and tracks progress until closure. The ticket may originate from a chatbot escalation (arriving pre-filled), from a QR scan (with asset and location auto-populated), or from a direct manual submission. In all three cases the system generates a unique ticket ID, stores the record with any attachments, and makes status updates visible to the student until closure.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{seqS.jpg}
+\caption[Sequence Diagram: Student Ticket Submission and Tracking.]{Sequence Diagram: Student Ticket Submission and Tracking. The student submits a support ticket with required fields (category, location, urgency, and description). The system generates a unique ticket ID and stores the record. As Technical Staff update the ticket status and notes, the system records changes in chronological order and exposes the latest status to the student for transparent follow-up until closure.}
+\label{fig:seq-student}
+\end{figure}
+\FloatBarrier
+
+\subsection{Academic Staff Booking Request}
+This sequence shows how academic staff request a booking, how availability/conflicts are checked, and how the decision outcome is recorded by Technical Staff. It validates that booking records have clear statuses and preserved decision history.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{seqA.jpg}
+\caption[Sequence Diagram: Booking Request and Decision.]{Sequence Diagram: Booking Request and Decision. Academic Staff submit a booking request with a facility and time window. The system checks availability to prevent conflicts. Technical Staff approve or reject the request and record the decision with a reason. The final booking status and history are stored centrally and visible to the requester for transparency and planning.}
+\label{fig:seq-booking}
+\end{figure}
+\FloatBarrier
+
+\subsection{Technical Staff Ticket Handling and Booking Decisions}
+This sequence represents the operational view for Technical Staff. It covers receiving tickets, updating progress, recording resolution details, closing tickets, and handling booking decisions. It ensures that operational actions are consistently logged and traceable for reporting.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{seqT.jpg}
+\caption[sequence Diagram: Technical Staff Operations.]{Sequence Diagram: Technical Staff Operations. Technical Staff review assigned tickets, update workflow status, and record actions and resolution evidence. The system preserves a timestamped history of updates and closure. In addition, Technical Staff process booking requests by approving/rejecting with a recorded reason. This ensures accountability and enables reliable performance monitoring through centralized records.}
+\label{fig:seq-tech}
+\end{figure}
+\FloatBarrier
+
+\section{UI/UX Wireframes}
+Wireframes provide an representation of the user experience. They validate that key inputs are present, navigation is clear, and the screens support efficient completion of common tasks.
+
+\subsection{Login Screen}
+The login screen provides a single entry point to the platform. It ensures that users authenticate and then enter the appropriate role experience, reducing confusion and supporting controlled access.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_login.png}
+\caption[Wireframe: Login and Role Entry.]{Wireframe: Login and Role Entry. The screen provides a unified authentication entry point. After login, the system routes users to role-appropriate pages (Student, Academic Staff, or Technical Staff), ensuring consistent access control and a clear starting point for each user journey.}
+\label{fig:wire-login}
+\end{figure}
+\FloatBarrier
+
+\subsection{Submit Ticket Screen}
+This screen captures the minimum required information to create a complete ticket. Standardized fields reduce back-and-forth clarification and improve triage and resolution speed.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_submit_ticket.png}
+\caption[Wireframe: Submit Ticket Form.]{Wireframe: Submit Ticket Form. The form enforces required fields such as title, category, location, urgency, and description. Standardized submission improves request completeness, supports efficient technical handling, and ensures consistent data for later reporting and service monitoring.}
+\label{fig:wire-submit-ticket}
+\end{figure}
+\FloatBarrier
+
+\subsection{Student Home Screen}
+The student home screen focuses on fast access to the most frequent actions: submitting a ticket and tracking existing tickets. The design emphasizes simplicity and clear status visibility.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_homeS.png}
+\caption[Wireframe: Student Home.]{Wireframe: Student Home. The screen prioritizes the student’s main needs: creating a support request and tracking ticket status. It provides clear access to recent tickets and status updates to reduce repeated follow-ups and improve transparency.}
+\label{fig:wire-home-student}
+\end{figure}
+\FloatBarrier
+
+\subsection{Academic Staff Home Screen}
+The academic staff home supports both ticketing and booking workflows, since academic staff commonly need to request technical support and reserve labs/facilities for sessions and events.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_homeA.png}
+\caption[Wireframe: Academic Staff Home.]{Wireframe: Academic Staff Home. The screen supports two primary journeys: technical support ticketing and lab/facility booking. It provides quick access to request submission, booking availability, and request history for predictable planning and coordination.}
+\label{fig:wire-home-academic}
+\end{figure}
+\FloatBarrier
+
+\subsection{Technical Staff Home Screen}
+The technical staff home screen is operational and work-focused. It provides visibility into assigned tickets and key actions such as status updates, resolution logging, and handling booking decisions.
+
+% NOTE: Removed wire_booking_overview.png as requested.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_homeT.png}
+\caption[Wireframe: Technical Staff Home.]{Wireframe: Technical Staff Home. The screen provides an operational workspace for managing assigned tickets and booking decisions. It emphasizes queue visibility, fast access to ticket details, efficient status updates, and traceable action logging to support accountability and reporting.}
+\label{fig:wire-home-technical}
+\end{figure}
+\FloatBarrier
+
+\subsection{Booking Request Form}
+This form captures booking details in a structured way. It ensures the requester specifies facility, time window, purpose, and requirements, which supports conflict prevention and approval decisions.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_booking_form.png}
+\caption[Wireframe: Booking Request Form.]{Wireframe: Booking Request Form. The form captures the facility, requested time window, purpose, and special requirements. Structured booking requests reduce ambiguity, improve decision quality, and support consistent booking records for utilization reporting.}
+\label{fig:wire-booking-form}
+\end{figure}
+\FloatBarrier
+
+\subsection{Booking Calendar View}
+The calendar view improves visibility into availability and approved bookings. It reduces conflicts and supports academic planning by making booking outcomes transparent.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_booking_view.png}
+\caption[Wireframe: Booking Calendar View.]{Wireframe: Booking Calendar View. The calendar provides schedule visibility and availability information for labs/facilities. It supports conflict prevention by showing approved bookings and enables users to plan requests based on actual availability.}
+\label{fig:wire-booking-calendar}
+\end{figure}
+\FloatBarrier
+
+\subsection{Mobile Application Home Screen}
+Since students and staff are usually moving around campus when issues occur, we designed a mobile-specific interface. It places the QR scanner and AI chatbot front and center for fast, on-the-go reporting.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_mobile_home.png}
+\caption[Mobile App Home Screen.]{Wireframe: Mobile Application Home Screen. The layout prioritizes quick access to QR code scanning, AI troubleshooting, and active ticket tracking for users on mobile devices.}
+\label{fig:wire-mobile-home}
+\end{figure}
+\FloatBarrier
+
+\subsection{AI Troubleshooting Chatbot}
+This screen demonstrates the AI assistant attempting to resolve a common technical issue. If the automated steps fail, the system captures the entire chat history and context to auto-draft a support ticket.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_ai_chat.png}
+\caption[AI Chatbot Interface.]{Wireframe: AI Troubleshooting Chatbot and Auto-Ticketing. The interface guides users through basic fixes and automatically transfers conversation logs and screenshots into a ticket if the issue persists.}
+\label{fig:wire-ai-chat}
+\end{figure}
+\FloatBarrier
+
+\subsection{Ticket Feedback Screen}
+After a ticket is resolved, users are prompted to rate the service and leave comments. This feedback loop supports continuous service improvement and technical staff performance tracking.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{wire_feedback.png}
+\caption[Ticket Feedback Screen.]{Wireframe: Ticket Feedback and Rating Screen. Users can rate the resolution quality and provide additional comments to help improve future technical support services.}
+\label{fig:wire-feedback}
+\end{figure}
+\FloatBarrier
+
+
+%========================
+% Chapter 5 (Implementation)
+%========================
+
+\chapter{Implementation}
+\label{ch:implementation}
+
+This chapter describes how the design presented in Chapter 4 was turned into a working system. The Digital Governance Platform for Technical Services was implemented during Graduation Project II (GP2) as an ASP.NET Core web application backed by a PostgreSQL database, with a responsive web client that also installs on phones as a Progressive Web App (PWA). The chapter is organised in four parts: Section~5.1 gives an overview of the development approach, tools and requirements coverage; Section~5.2 explains how the code is structured and how the core business rules were implemented; Section~5.3 describes how the modules were integrated and how the system is configured and deployed; and Section~5.4 discusses the main challenges met during implementation and how each was mitigated.
+
+Throughout the chapter, references to functional requirements (FR) and non-functional requirements (NFR) use the numbering of Section 3.2. The same numbers appear as comments in the source code, so each requirement can be traced from the report to the class that implements it and to the automated test that verifies it.
+
+%========================================================
+\section{Implementation Overview}
+
+\subsection{Development Approach}
+
+Implementation followed an iterative, incremental approach. Rather than building all layers of the system at once, the platform was delivered as a sequence of vertical slices, where each slice added one complete capability across the database, the API and the user interface. A slice was considered finished only when it could be demonstrated end to end in the browser and when its business rules were covered by automated tests. This approach suited a two-person team working against a fixed academic deadline, because a working subset of the system existed at every point and later slices could not silently break earlier ones without a test failing.
+
+The order of the slices followed the dependencies in the GP1 data model. Authentication and roles came first because every other module depends on knowing who the user is. The ticket lifecycle followed, as it is the centre of the platform and is referenced by bookings, assets, the chatbot and the dashboards. The facility and asset registry, bookings, the AI troubleshooting assistant, QR codes and reporting were then built on top of it. Table~\ref{tab:ch5-1} summarises the increments and how each was verified.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.48\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}@{}}
+\caption{Development increments and verification}
+\label{tab:ch5-1}\\
+\toprule
+\textbf{Increment} & \textbf{Scope delivered} & \textbf{Verification} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Increment} & \textbf{Scope delivered} & \textbf{Verification} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1. Foundation & Solution structure, domain model, EF Core mappings and the initial PostgreSQL migration; JWT login; role-based authorization; audit log; error handling & Database created from the migration; login and role tests \\
+2. Ticket lifecycle & Ticket submission, unique numbering, SLA due dates, controlled status transitions, assignment, notes, attachments, confirmation, reopening and feedback & Lifecycle, ownership and attachment tests \\
+3. Facilities and assets & Facility and asset registry, readiness updates with history, maintenance log & Readiness and history tests \\
+4. Bookings & Booking requests, conflict prevention, approval and rejection with reasons, modification and cancellation history, calendar view, preparation tickets & Overlap, decision and readiness-override tests \\
+5. AI assistant and QR & Knowledge base, retrieval and ranking, guided troubleshooting, escalation into a pre-filled ticket, optional language-model replies, QR labels and scan logging & Retrieval, escalation and QR resolution tests \\
+6. Dashboards and PWA & Operations dashboard and KPIs, in-app notifications, mobile layout, camera QR scanning, offline ticket drafts & Report tests; manual testing in desktop and mobile browsers \\
+7. Hardening & Security headers, rate limiting, file signature checks, configuration validation, seed data for demonstrations & Full automated suite (45 tests, SQLite) and end-to-end system tests on PostgreSQL \\
+\end{longtable}
+\endgroup
+
+\subsection{Tools, Languages and Frameworks}
+
+Section~4.1.2, written in GP1, proposed ASP.NET Core for the backend, a relational database (MySQL or PostgreSQL), HTML, CSS, JavaScript and Bootstrap for the web interface, and a cross-platform framework for mobile access. These proposals were kept, and the open choices were settled as shown in Table~\ref{tab:ch5-2}. C\# was chosen for the backend because ASP.NET Core provides authentication, authorization, dependency injection, validation, rate limiting and OpenAPI support in a single, well-documented framework \cite{ch5aspnet}. Entity Framework (EF) Core was used as the object-relational mapper so that the data model is written once as C\# classes and the database schema is generated and versioned as migrations \cite{ch5efcore}.
+
+PostgreSQL was selected over MySQL because of its strong standards compliance, its native support for time-zone-aware timestamps, which matter for SLA calculations, and its mature EF Core provider \cite{ch5postgres}, \cite{ch5npgsql}. For the client, plain JavaScript modules with Bootstrap 5 were preferred to a heavier single-page-application framework: the interface is form- and list-oriented, the bundle stays small enough to load quickly on campus mobile networks, and no build step is needed. All third-party front-end libraries are served from the application itself rather than from external content delivery networks, which allows a strict Content Security Policy.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.5\linewidth-2\tabcolsep\relax}@{}}
+\caption{Implementation technology stack}
+\label{tab:ch5-2}\\
+\toprule
+\textbf{Layer} & \textbf{Technology (version)} & \textbf{Purpose in the platform} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Layer} & \textbf{Technology (version)} & \textbf{Purpose in the platform} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Language and runtime & C\# on .NET 10 & Backend language; nullable reference types enabled to catch missing values at compile time \\
+Web framework & ASP.NET Core 10 Web API & REST endpoints, JWT bearer authentication, role-based authorization, rate limiting, static file hosting \\
+Data access & Entity Framework Core 10 & Object-relational mapping, LINQ queries, schema migrations \\
+Database & PostgreSQL 18 (Npgsql provider 10.0) & Production database. SQLite is supported only as a no-install fallback for development and automated tests \\
+Password hashing & ASP.NET Core Identity PasswordHasher & Salted PBKDF2 password hashes; plain-text passwords are never stored \\
+QR codes & QRCoder 1.8 & Generates printable QR labels for facilities and assets \\
+AI integration & Anthropic C\# SDK 12.58 (optional) & Writes conversational chatbot replies grounded in knowledge-base articles when an API key is configured \cite{ch5anthropic} \\
+Web client & HTML5, CSS, JavaScript (ES modules), Bootstrap 5, Bootstrap Icons & Responsive, role-based user interface for desktop and mobile \\
+Mobile delivery & Progressive Web App (web manifest, service worker), html5-qrcode & Installable on Android and iOS home screens; camera QR scanning; offline application shell \cite{ch5pwa} \\
+Testing & xUnit 2.9, ASP.NET Core WebApplicationFactory & Automated unit and integration tests that run the real API in memory \cite{ch5xunit} \\
+Development tools & Visual Studio Code, .NET CLI, dotnet-ef, Git and GitHub, pgAdmin / psql & Editing, building, migrations, version control and database administration \\
+AI coding assistant & Claude Code & Used by the team to assist with code generation, refactoring and review; all code was reviewed, run and tested by the team \\
+\end{longtable}
+\endgroup
+
+\subsection{Requirements Coverage}
+
+The functional requirements of Section 3.2.2 were used as the checklist for the implementation. Table~\ref{tab:ch5-3} groups them by module and shows where each group is implemented. All thirty functional requirements are implemented. Two of them are realised differently from the wording of the GP1 design, and these differences are stated openly in the table and explained in Section~5.4: the mobile application is delivered as a Progressive Web App rather than a React Native or Flutter app (FR30), and status changes reach users through in-app notifications that the client refreshes every thirty seconds rather than through operating-system push notifications (FR23).
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.24\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.47\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.15\linewidth-2\tabcolsep\relax}@{}}
+\caption{Functional requirements coverage}
+\label{tab:ch5-3}\\
+\toprule
+\textbf{FR} & \textbf{Module} & \textbf{Implementation} & \textbf{Status} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{FR} & \textbf{Module} & \textbf{Implementation} & \textbf{Status} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1--3 & Authentication and roles & JWT login, three roles, endpoint-level role checks plus record ownership checks in services & Done \\
+4--14, 25 & Ticket lifecycle & Submission with required fields, TCK-yyyy-nnnnn numbers, state machine, queue, assignment, notes, resolution summary, confirmation, reopen, feedback & Done \\
+6 & Attachments & Up to 5 files of 10 MB each, extension allow-list and file-signature check, image thumbnails & Done \\
+15--21 & Bookings & Requests with facility and time window, calendar, overlap prevention, approve or reject with reason, modification and cancellation history & Done \\
+22 & Dashboards & Operations dashboard with SLA compliance, MTTR, backlog ageing, workload, utilisation and recurring faults & Done \\
+23 & Notifications & In-app notifications for ticket and booking changes, refreshed every 30 seconds & Done (in-app, no OS push) \\
+24 & Search and filter & Ticket and booking filters by status, category, priority, facility and date; free-text search & Done \\
+26 & Readiness & Ready / Degraded / Not Ready for facilities and assets with logged history & Done \\
+27--28 & AI assistant & Knowledge-base retrieval, guided steps, escalation into a pre-filled ticket with transcript and tried fixes & Done \\
+29 & QR codes & Opaque codes on labels, camera scanning, automatic asset and location on tickets, scan log & Done \\
+30 & Mobile access & Installable PWA with bottom navigation, camera access and offline drafts & Done (PWA, not native) \\
+\end{longtable}
+\endgroup
+
+%========================================================
+\section{Code Structure and Organization}
+
+\subsection{Solution Layout}
+
+The code is kept in a single Git repository containing one .NET solution with two projects: \texttt{Dgp.Api}, which is the application itself, and \texttt{Dgp.Tests}, which holds the automated tests. The web client is part of the API project and is served from its \texttt{wwwroot} folder, so that the browser always loads the client and the API from the same origin. This removes the need for cross-origin configuration and allows the security headers described in Section~5.2.7 to be applied to every response. Figure~\ref{fig:ch5-1} shows the main folders.
+
+\begin{figure}[!htbp]
+\centering
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+Digital Governance Platform/
+|-- Dgp.slnx                      solution file
+|-- README.md                     setup guide and FR traceability
+|-- src/Dgp.Api/
+|   |-- Program.cs                startup and service registration
+|   |-- Controllers/              HTTP layer (12 controllers, 52 endpoints)
+|   |-- Services/                 business rules (tickets, bookings, ...)
+|   |-- Domain/                   entities and enumerations from the ERD
+|   |-- Data/                     AppDbContext, migrations, demo seed data
+|   |-- Infrastructure/           errors, roles, current-user helpers
+|   |-- appsettings*.json         configuration per environment
+|   `-- wwwroot/                  web client (PWA)
+|       |-- index.html, sw.js, manifest.webmanifest
+|       |-- css/app.css
+|       |-- js/api.js, app.js, ui.js
+|       |-- js/views/             one module per screen
+|       `-- lib/                  Bootstrap, icons, QR scanner (local)
+`-- tests/Dgp.Tests/              xUnit integration and unit tests
+\end{lstlisting}
+\caption{Repository structure of the implemented platform.}
+\label{fig:ch5-1}
+\end{figure}
+\FloatBarrier
+
+In total the backend consists of about 3,500 lines of hand-written C\# (excluding generated migration files), the web client of about 1,640 lines of JavaScript plus its HTML and CSS, and the test project of about 670 lines. Keeping the solution to two projects was a deliberate choice: the system is a single deployable application, and splitting it into many class-library projects would have added build complexity without a matching benefit at this scale.
+
+\subsection{Layered Architecture and Separation of Concerns}
+
+The backend follows the three-tier architecture of Figure 4.1, with a clear direction of dependency: controllers call services, and services use the data layer. Controllers are kept thin. They read the HTTP request, check the caller's role through \texttt{[Authorize(Roles = ...)]} attributes, convert the authenticated user into a small \texttt{Actor} record (user id and role) and pass it to a service. They contain no business rules. Services hold all business rules, such as which status transitions are allowed, when a booking conflicts, and how SLA due dates are computed. Because services receive an \texttt{Actor} rather than an HTTP context, they can be tested directly and reused from more than one controller.
+
+Business-rule violations are raised as a single \texttt{AppException} type that carries an HTTP status code. A central exception handler converts it into a standard RFC 7807 ``problem details'' response, so every error returned to the client has the same shape, for example 400 for invalid input, 404 for a record that does not exist or does not belong to the caller, and 409 for a conflict such as an overlapping booking. Unexpected exceptions are logged on the server and returned as a generic error without internal details. Table~\ref{tab:ch5-4} lists the controllers and the roles that may use them.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.38\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}@{}}
+\caption{REST API controllers and access rules}
+\label{tab:ch5-4}\\
+\toprule
+\textbf{Controller} & \textbf{Base route} & \textbf{Main operations} & \textbf{Allowed roles} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Controller} & \textbf{Base route} & \textbf{Main operations} & \textbf{Allowed roles} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Auth & /api/auth & Login, current user & Public / any \\
+Tickets & /api/tickets & List, view, submit, assign, change status, notes, confirm, reopen, feedback, attachments & Submit: Student, Academic; manage: Technical \\
+Bookings & /api/bookings & List, calendar, request, modify, cancel, decide & Request: Academic; decide: Technical \\
+Facilities & /api/facilities & Registry, readiness updates, QR label & View: all; edit: Technical \\
+Assets & /api/assets & Registry, readiness, maintenance log, QR label & View: all; edit: Technical \\
+QR & /api/qr & Resolve a scanned code to an asset or facility & Any signed-in user \\
+KnowledgeBase & /api/kb & Browse, create, edit and retire articles & View: all; edit: Technical \\
+Chatbot & /api/chatbot & Start session, send message, feedback, escalate & Student, Academic \\
+Reports & /api/reports & Operations dashboard & Technical \\
+Notifications & /api/notifications & List, mark as read & Any signed-in user \\
+Users, Audit & /api/users, /api/audit & Technician list, audit log & Technical \\
+\end{longtable}
+\endgroup
+
+\subsection{Data Layer}
+
+The domain model in \texttt{Domain/Entities.cs} implements the ERD of Figure 4.2 as eighteen entity classes, including the four entities added after the GP1 examination: \texttt{KnowledgeArticle}, \texttt{ChatbotSession}, \texttt{QrCode} and \texttt{TicketAttachment}. \texttt{AppDbContext} maps them to eighteen PostgreSQL tables. Table~\ref{tab:ch5-5} groups the tables by module. Enumerations such as ticket status and priority are stored as readable text rather than numbers, which makes the database easier to inspect and the audit trail easier to read. All timestamps are stored in UTC and converted to local time only in the browser.
+
+The schema is created and evolved through EF Core migrations, so the database structure is versioned in Git together with the code that uses it. When the application starts against PostgreSQL it applies any pending migrations automatically. Integrity rules from the design are enforced in the database itself and not only in code: ticket numbers, booking numbers, usernames, e-mail addresses, facility codes, asset tags and QR codes have unique indexes, and indexes on ticket status, creation date, booking time windows and unread notifications support the queue, calendar and dashboard queries.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.74\linewidth-2\tabcolsep\relax}@{}}
+\caption{Database tables grouped by module}
+\label{tab:ch5-5}\\
+\toprule
+\textbf{Module} & \textbf{Tables} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Module} & \textbf{Tables} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Users and security & Users, AuditLogs, Notifications \\
+Tickets & Tickets, TicketUpdates, TicketAttachments, TicketFeedback \\
+Facilities and assets & Facilities, FacilityReadinessLogs, Assets, MaintenanceRecords \\
+Bookings & Bookings, BookingHistory \\
+AI assistant & KnowledgeArticles, ChatbotSessions, ChatbotMessages \\
+QR codes & QrCodes, QrScanLogs \\
+\end{longtable}
+\endgroup
+
+\subsection{Front-End Organization}
+
+The web client is a single-page application written as native JavaScript modules. \texttt{api.js} wraps all calls to the REST API, attaches the JWT to each request and turns error responses into readable messages. \texttt{app.js} contains a small hash-based router that maps addresses such as \texttt{\#/tickets/12} to view modules and hides screens that the current role may not use; the server still enforces every permission, so the client-side check only improves usability. Each screen lives in its own file under \texttt{js/views}, for example \texttt{tickets.js}, \texttt{chat.js}, \texttt{bookings.js} and \texttt{reports.js}, and shared interface helpers are kept in \texttt{ui.js}.
+
+Mobile access (FR30) is provided by making the same client a Progressive Web App. A web manifest lets users install the platform on a phone's home screen, and a service worker caches the application shell so that it opens without a connection. The layout switches to a bottom navigation bar on small screens, the QR scanner uses the phone camera, and a ticket that cannot be submitted because the device is offline is saved locally and offered again when the connection returns. Figure~\ref{fig:ch5-8} shows the student home screen on a phone.
+
+\subsection{Coding Standards and Documentation}
+
+The C\# code follows the standard .NET naming conventions: PascalCase for classes, methods and properties, camelCase for local variables and parameters, and an \texttt{Async} suffix on asynchronous methods. Requests and responses use dedicated data-transfer objects (DTOs) declared as C\# records, so database entities are never returned directly to the client and internal fields such as password hashes cannot leak. Nullable reference types are enabled across the project, which makes the compiler report places where a missing value is not handled. Input validation uses data annotations such as \texttt{[Required]} and \texttt{[StringLength]} on request DTOs, and ASP.NET Core rejects invalid requests before they reach a service.
+
+Comments are used to explain intent rather than to repeat the code, and they cite the requirement or report section being implemented, for example ``Overlap check (FR18)'' or ``Controlled ticket lifecycle (FR8)''. The \texttt{README.md} file documents how to install and run the system and contains a traceability table from each functional requirement to the code that implements it. Configuration values that differ between environments, such as connection strings, the JWT signing key and SLA targets, are read from configuration rather than written into the code.
+
+\subsection{Implementation of Core Business Rules}
+
+This section describes how the most important governance rules of the design were implemented. The ticket lifecycle (FR8) is enforced as a state machine. Technical staff can only move a ticket along the transitions listed in Listing~\ref{lst:ch5-1}; any other change is rejected with a 409 Conflict response. Requesters cannot change the status directly: they can only confirm that a resolved ticket is fixed, which closes it, or reopen it with a reason, which returns it to the technician as In Progress and increments its reopen counter for the reopen-rate KPI. A ticket cannot be resolved without a resolution summary of at least ten characters, and every change is written to the ticket's history together with its author and timestamp (FR10, FR13).
+
+\begin{lstlisting}[caption={Allowed ticket status transitions for technical staff (TicketService.cs)},label={lst:ch5-1}]
+public static readonly IReadOnlyDictionary<TicketStatus, TicketStatus[]> StaffTransitions =
+    new Dictionary<TicketStatus, TicketStatus[]>
+    {
+        [TicketStatus.New] = [TicketStatus.Assigned, TicketStatus.InProgress],
+        [TicketStatus.Assigned] = [TicketStatus.InProgress, TicketStatus.Resolved],
+        [TicketStatus.InProgress] = [TicketStatus.Resolved],
+        [TicketStatus.Resolved] = [TicketStatus.Closed, TicketStatus.InProgress],
+        [TicketStatus.Closed] = [],
+    };
+\end{lstlisting}
+
+When a ticket is submitted, the \texttt{SlaPolicy} service sets a response deadline and a resolution deadline from the ticket's priority, using the targets in Table~\ref{tab:ch5-6}. The targets are defined in configuration so that the Technical Environment Unit can change them without modifying code. The service also classifies every open ticket as On Track, At Risk (more than 75\% of the resolution window used), Breached or Met, and this classification drives the coloured badges in the queue and the SLA-compliance figure on the dashboard. Each ticket receives a human-readable identifier of the form TCK-2026-00001 derived from its database key, which guarantees uniqueness (FR7).
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-2\tabcolsep\relax}@{}}
+\caption{Default SLA targets by priority}
+\label{tab:ch5-6}\\
+\toprule
+\textbf{Priority} & \textbf{First response within} & \textbf{Resolution within} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Priority} & \textbf{First response within} & \textbf{Resolution within} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Critical & 30 minutes & 4 hours \\
+High & 1 hour & 8 hours \\
+Medium & 4 hours & 24 hours \\
+Low & 8 hours & 72 hours \\
+\end{longtable}
+\endgroup
+
+Booking conflicts (FR18) are prevented by checking, before a booking is created, modified or approved, whether another approved booking for the same facility overlaps the requested window. Two time intervals overlap exactly when each one starts before the other ends, which is the condition in Listing~\ref{lst:ch5-2}. Every blocked attempt is written to the audit log so that the dashboard can report how many conflicting requests were prevented. Because the GP1 analysis found that booking problems are often caused by facilities that are not ready, approval is also blocked when the facility is marked Not Ready, unless the technician explicitly chooses an override, which is recorded in the booking history. When an approved booking has special requirements, the system automatically opens a preparation ticket whose resolution deadline is the start of the booking.
+
+\begin{lstlisting}[caption={Booking overlap check (BookingService.cs)},label={lst:ch5-2}]
+var clash = await db.Bookings.AsNoTracking()
+    .Where(b => b.FacilityId == facilityId
+             && b.Status == BookingStatus.Approved
+             && b.Id != (excludeId ?? 0))
+    .Where(b => b.StartAt < end && start < b.EndAt)   // intervals overlap
+    .FirstOrDefaultAsync();
+if (clash is not null)
+    throw AppException.Conflict($"The facility is already booked ... ({clash.Number}).");
+\end{lstlisting}
+
+The AI troubleshooting assistant (FR27, FR28) follows the retrieval-augmented design of Section 4.4.2. When a user describes a problem, \texttt{KnowledgeBaseService} splits the text into words, removes common stop words in English and Arabic, applies light stemming, and scores each active knowledge-base article: a match on a symptom keyword scores 3, a match in the title 2, and a match in the steps 0.5, with a bonus when the article belongs to the category of the scanned asset (Listing~\ref{lst:ch5-3}). An article is suggested only if its relevance reaches a minimum threshold, so the assistant never offers an unrelated fix. Articles that users confirmed as helpful receive a small ranking bonus, and an article that did not help is never suggested twice in the same conversation.
+
+\begin{lstlisting}[caption={Relevance scoring of knowledge-base articles (KnowledgeBaseService.cs)},label={lst:ch5-3}]
+double score = 0;
+foreach (var t in terms)
+{
+    if (keywords.Contains(t)) score += 3;
+    else if (title.Contains(t)) score += 2;
+    else if (steps.Contains(t)) score += 0.5;
+}
+// Category only re-ranks matching articles; it never makes an unmatched article relevant.
+if (score > 0 && category is { } c && a.Category == c) score += 2;
+\end{lstlisting}
+
+The selected article is then turned into a reply. If an Anthropic API key is configured, the conversation and the article are sent to a Claude language model with instructions to base its steps only on the supplied article, to answer in the user's language and never to ask for passwords \cite{ch5anthropic}. If no key is configured, the service is unavailable, or the model declines to answer, the assistant falls back to a template reply that lists the article's steps. The assistant therefore keeps working in every case, and the language model only improves the wording. When the user reports that the problem is still not solved, the session is escalated: the assistant builds a ticket draft containing the user's description, the location or asset, the fixes already tried, a suggested category and priority, and a link to the chat transcript, and the user reviews it, attaches a photo and submits it (Figure~\ref{fig:ch5-2}).
+
+QR codes (FR29) contain an opaque random token rather than a database identifier, so labels cannot be used to guess other records. Scanning a label resolves the token to an asset or facility, logs the scan, and opens either the asset's history or a pre-filled ticket or chatbot session for that asset. Attachments (FR6) are validated in three ways before anything is written to disk: the size limit, an allow-list of file extensions, and a check that the first bytes of the file match the signature expected for that type, so a renamed executable cannot be uploaded as an image \cite{ch5owaspupload}. Files are stored under random names outside the public web folder and are downloaded only through an authorised API call.
+
+\subsection{Security Implementation}
+
+Security and privacy (NFR1) were implemented in several layers, following the OWASP Top 10 \cite{ch5owasptop10}. Table~\ref{tab:ch5-7} maps the main risks to the controls in the code. The most important rule is that authorization is checked twice: the controller checks the role, and the service checks ownership of the specific record. A student who requests another student's ticket receives the same 404 Not Found response as for a ticket that does not exist, so the API does not reveal which records exist. Login failures likewise return the same message whether the username exists or not.
+
+Auditability (NFR2) is implemented by \texttt{AuditService}, which records the actor, action, entity, details and IP address of every key action: logins and failed logins, ticket creation, assignment, status changes and closure, booking decisions and blocked conflicts, readiness changes, chatbot escalations and QR scans. Audit entries are added to the same database transaction as the change they describe, so a change cannot be saved without its audit record. Technical staff can browse the audit log from the dashboard.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.7\linewidth-2\tabcolsep\relax}@{}}
+\caption{Security controls implemented}
+\label{tab:ch5-7}\\
+\toprule
+\textbf{Risk} & \textbf{Control in the implementation} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Risk} & \textbf{Control in the implementation} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Broken access control & Role attributes on endpoints, ownership checks in every service, 404 for records owned by others \\
+Weak authentication & Salted PBKDF2 password hashes; signed JWT tokens (HMAC-SHA256) valid for 8 hours \cite{ch5jwt}; login rate limit of 10 attempts per minute per address \\
+Secret leakage & Signing key and API key read from configuration or user secrets; the application refuses to start with a signing key shorter than 32 characters \\
+Injection & All database access through EF Core parameterised queries; no SQL built from strings \\
+Cross-site scripting & Strict Content Security Policy allowing only local scripts and styles; the client inserts user text as text, never as HTML \\
+Malicious uploads & Size limit, extension allow-list, file-signature check, random storage names, authorised download only \\
+Clickjacking and sniffing & X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy no-referrer, camera allowed only for this site \\
+Prompt injection (AI) & System instructions treat user messages as problem descriptions only; replies are grounded in knowledge-base articles; chatbot endpoint rate-limited \\
+\end{longtable}
+\endgroup
+
+\subsection{Implemented User Interface}
+
+The interface implements the wireframes of Section 4.5 with the FCIT/KAU identity. Each role sees its own navigation: students and academic staff see the assistant, scanning, their tickets and the calendar, while technical staff see the ticket queue, bookings, facilities, the knowledge base and reports. Figures~\ref{fig:ch5-2} to~\ref{fig:ch5-8} show the main screens of the running system with the demonstration data.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/03-chatbot.png}
+\caption{AI troubleshooting assistant suggesting knowledge-base steps, with options to confirm the fix or create a ticket.}
+\label{fig:ch5-2}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth,height=0.68\textheight,keepaspectratio]{ch5/04-new-ticket.png}
+\caption{Ticket submission form with required fields, location, asset and attachments.}
+\label{fig:ch5-3}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth,height=0.68\textheight,keepaspectratio]{ch5/05-tech-ticket.png}
+\caption{Technical staff ticket view with SLA status, allowed actions and full history.}
+\label{fig:ch5-4}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/07-calendar.png}
+\caption{Weekly booking calendar showing approved and requested bookings and facility readiness.}
+\label{fig:ch5-5}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/06a-dashboard-kpis.png}
+\caption{Operations dashboard: KPIs, weekly volume, backlog ageing and ticket breakdowns generated from live records.}
+\label{fig:ch5-6}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\linewidth,height=0.68\textheight,keepaspectratio]{ch5/06b-dashboard-breakdown.png}
+\caption{Operations dashboard: technician workload, most affected facilities, recurring assets and booking summary.}
+\label{fig:ch5-7}
+\end{figure}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.38\linewidth,height=0.68\textheight,keepaspectratio]{ch5/09-mobile-home.png}
+\caption{Student home screen on a phone (Progressive Web App).}
+\label{fig:ch5-8}
+\end{figure}
+\FloatBarrier
+
+%========================================================
+\section{Integration and Deployment}
+
+\subsection{Integration of Modules}
+
+The front end, back end and database communicate through clearly defined interfaces. The browser client talks to the server only through the JSON REST API under \texttt{/api}, sending the JWT in the Authorization header of every request. The server talks to the database only through EF Core. Modules inside the server communicate through services that are registered in ASP.NET Core's dependency-injection container in \texttt{Program.cs}, so, for example, \texttt{BookingService} uses \texttt{TicketService} to open preparation tickets, and \texttt{ChatbotService} uses \texttt{KnowledgeBaseService} and \texttt{QrService}, without any module creating another directly.
+
+A typical cross-module flow shows how the parts fit together. A student scans the QR label on a projector. The QR module resolves the label to the asset and logs the scan. The chatbot starts a session that already knows the asset and its location and suggests the matching knowledge-base article. If the fix does not work, the session is escalated and the ticket module creates a ticket linked to the asset, the facility and the chat session, applies the SLA deadlines, notifies the technical staff and writes the audit entries. All of these database changes are saved together, so the records remain consistent even if a request fails halfway. The technician later sees the asset's repeated faults on the dashboard, which closes the loop between support, assets and reporting that the GP1 analysis identified as missing.
+
+\subsection{Configuration and Environments}
+
+All environment-specific settings are kept in ASP.NET Core configuration files and can be overridden by environment variables or by the .NET user-secrets store, so the same build runs in every environment. Table~\ref{tab:ch5-8} lists the main settings. The development configuration enables demonstration seed data (six users covering the three roles, six facilities, assets, knowledge-base articles, sample tickets and bookings) so that the system can be demonstrated immediately after installation. In production the seed data is disabled and secrets are supplied through environment variables.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}@{}}
+\caption{Main configuration settings}
+\label{tab:ch5-8}\\
+\toprule
+\textbf{Setting} & \textbf{Meaning} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Setting} & \textbf{Meaning} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Database:Provider & PostgreSQL (default) or Sqlite (no-install fallback for development and tests) \\
+ConnectionStrings:Postgres & PostgreSQL server, database name and credentials \\
+Jwt:Key, Issuer, Audience, ExpiryHours & Token signing secret and token lifetime (8 hours) \\
+Sla:Targets & Response and resolution targets per priority (Table~\ref{tab:ch5-6}) \\
+Storage:UploadsPath, MaxFilesPerTicket, MaxFileBytes & Attachment folder and limits (5 files, 10 MB) \\
+Ai:Enabled, ApiKey, Model & Optional language-model replies for the assistant \\
+RateLimits:LoginPerMinute, ChatPerMinute & Protection against password guessing and chatbot abuse \\
+Seed:Enabled & Loads demonstration data on first start \\
+\end{longtable}
+\endgroup
+
+\subsection{Build, Testing and Version Control}
+
+The source code is managed with Git and hosted in a private GitHub repository shared by the two team members, which provides a complete history of changes and a backup of the work. The application is built and run with the standard .NET command-line tools: \texttt{dotnet build} compiles the solution, \texttt{dotnet test} runs the automated tests, and \texttt{dotnet ef migrations add} generates a new migration when the data model changes. Launch profiles let the team start the system against PostgreSQL or, on a machine without PostgreSQL, against SQLite with a single command.
+
+The automated test project starts the real application in memory using ASP.NET Core's \texttt{WebApplicationFactory}, sends genuine HTTP requests to the API and checks the responses, so the tests exercise routing, authentication, authorization, validation, business rules and the database together. The current suite contains 45 tests, all of which pass, and they were run after every increment to catch regressions. A continuous-integration pipeline that runs these tests automatically on every push to GitHub has not yet been configured; it is a small step with the existing test suite and is recommended as the next improvement to the development process. The testing strategy and results are presented in detail in Chapter 6.
+
+\subsection{Deployment Strategy}
+
+For development and for the project demonstration, the platform runs on a laptop using the Kestrel web server built into ASP.NET Core, with a local PostgreSQL 18 server. On first start the application creates the database schema from the migrations and loads the demonstration data, so a new machine needs only the .NET SDK, PostgreSQL and two commands to run the full system. The web client and the API are published as one unit, which keeps deployment simple and avoids cross-origin issues.
+
+For production use at the Technical Environment Unit, the recommended deployment is a university-hosted server running the published application behind a reverse proxy (IIS on Windows Server or Nginx on Linux) that terminates HTTPS with a university certificate, together with a dedicated PostgreSQL server with scheduled backups. Secrets would be supplied through environment variables, the demonstration data disabled, and attachments stored on a backed-up volume. HTTPS is required in production because the PWA features, the camera-based QR scanner and the service worker only work on secure origins, and HTTP Strict Transport Security is already enabled outside the development environment. This production deployment has been designed but not yet carried out, as the project currently runs in a development environment.
+
+%========================================================
+\section{Discussion of Challenges and Mitigation Strategies}
+
+Several technical and scope challenges arose while turning the design into a working system. Table~\ref{tab:ch5-9} summarises them, and the most significant ones are discussed below.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.7\linewidth-2\tabcolsep\relax}@{}}
+\caption{Implementation challenges and mitigation}
+\label{tab:ch5-9}\\
+\toprule
+\textbf{Challenge} & \textbf{Mitigation} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Challenge} & \textbf{Mitigation} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Native mobile app within the GP2 timeline & Delivered mobile access as a Progressive Web App sharing one code base with the web client \\
+Real-time push notifications & In-app notification centre refreshed every 30 seconds; operating-system push left as future work \\
+Server regional settings produced Hijri-year ticket numbers & Fixed the application culture to invariant so identifiers and logs are independent of the server locale \\
+Inconsistent date and time handling & All timestamps stored in UTC; conversion only in the browser with one fixed display format \\
+Assistant suggesting irrelevant articles & Minimum relevance threshold applied before the popularity bonus; consistent stemming for queries and articles \\
+Reliability and accuracy of AI replies & Replies grounded in knowledge-base articles; template fallback when the model is unavailable or declines \\
+Untrusted file uploads & Extension allow-list, file-signature check, size limits, random storage names \\
+Testing without installing a database server & SQLite fallback provider and in-memory API host for automated tests; final checks on PostgreSQL \\
+Two approvals of overlapping bookings at the same moment & Known limitation; a database-level exclusion constraint is planned \\
+\end{longtable}
+\endgroup
+
+\subsection{Scope Challenges}
+
+The GP1 design proposed a native mobile application built with React Native or Flutter in addition to the web portal. During GP2 it became clear that building and testing a second client, publishing it to two app stores and keeping it consistent with the web portal would consume a large share of the available time without adding functions that users need. The team therefore implemented mobile access as a Progressive Web App. Users install it from the browser onto their home screen, and it provides everything the mobile use cases require: a phone-friendly layout, camera QR scanning, offline drafts and quick reporting. The trade-off is that a PWA cannot use native push notifications on all devices in the same way, which led to the second scope decision: notifications are delivered inside the application and refreshed every thirty seconds. Both decisions are reflected in the requirements coverage in Table~\ref{tab:ch5-3} and are revisited as future work in Chapter 7.
+
+A related decision concerned the AI assistant. A design that depends entirely on an external language-model service would fail whenever the service, the network or the API key is unavailable, and it would be hard to guarantee that the suggested fixes are the documented ones. The retrieval step was therefore implemented inside the platform, and the language model was made an optional layer that only rewrites the selected article into a conversational reply. The demonstration environment runs without an API key, and the assistant still resolves problems and escalates tickets using its template replies.
+
+\subsection{Technical Challenges}
+
+A subtle problem appeared early: on a computer configured with Saudi regional settings, .NET formats dates using the Hijri calendar by default, so the first tickets were numbered like TCK-1448-00001 instead of TCK-2026-00001. The problem was found during manual testing and fixed by setting the application's culture to the invariant culture at start-up, which makes identifiers, logs and number formats independent of the server's settings. A related problem was that SQLite and PostgreSQL return timestamps differently, which caused SLA calculations to differ between the two databases. The team adopted the rule that every timestamp is stored and compared in UTC and is converted to local time only for display, and added a converter for SQLite so that both providers behave the same. The browser display was also fixed to a single format so that users with Arabic browser settings do not see mixed date formats.
+
+The knowledge-base search required several adjustments. In one test the assistant suggested an article that had many helpful votes but did not match the problem, because the popularity bonus had been added before the relevance threshold was checked. The fix applies the threshold to relevance alone, so popularity can only re-rank articles that already match. The simple stemming rules also produced inconsistent word forms for some plurals; the rules were tightened and are applied identically to user text and to article text. Each fix was accompanied by a new automated test reproducing the problem, which ensures that the behaviour cannot silently return.
+
+\subsection{Remaining Limitations and Lessons Learned}
+
+One known limitation remains in the booking module. The overlap check runs in the application before an approval is saved. If two technicians approve two overlapping requests for the same facility at exactly the same moment, both checks could pass before either approval is saved. The probability is low because only technical staff approve bookings, but the planned mitigation is to add a PostgreSQL exclusion constraint on the facility and time range of approved bookings, so that the database itself rejects the second approval. In addition, SLA deadlines are currently calculated in calendar time rather than working hours, and the knowledge-base search is keyword-based rather than semantic; both are candidates for future improvement.
+
+The implementation phase taught the team several lessons. Building in vertical slices with automated tests made it possible to change core rules late in the project with confidence. Small environmental details, such as regional calendar settings and time zones, can break features that appear correct in isolation, which shows the value of testing on more than one machine and configuration. Finally, the governance goals of the GP1 design, namely traceability, accountability and auditability, were easiest to achieve when they were enforced centrally in the services and the database rather than left to the user interface. These lessons will guide the testing work described in Chapter 6 and any future development of the platform.
+
+%========================
+% Chapter 6
+%========================
+
+\chapter{Testing}
+\label{ch:testing}
+
+This chapter shows that the platform implemented in Chapter 5 meets its requirements and behaves reliably under expected conditions. Section~6.1 describes the testing strategy, the levels of testing that were applied and the environment in which the tests were run. Section~6.2 explains how test cases were derived from the requirements and lists the automated and system test cases with their execution. Section~6.3 analyses the results, including code coverage, response times and the defects that were found and fixed. Section~6.4 discusses the limitations of the testing performed so far and the testing planned for the next stage.
+
+All results reported in this chapter come from the final test run carried out on 12 November 2026 on the version of the system described in Chapter 5. Requirement numbers (FR and NFR) follow Section~3.2, and every test case is traced to the requirement it verifies.
+
+%========================================================
+\section{Testing Strategy and Environment}
+
+\subsection{Testing Strategy}
+
+The testing strategy combined several levels of testing, following the general concepts of ISO/IEC/IEEE 29119 \cite{ch6iso29119}. The aim was to catch defects as early and as cheaply as possible, so most checks were automated and run after every development increment, while manual testing concentrated on what automation cannot judge well, such as layout, wording and the overall flow of each screen. Table~\ref{tab:ch6-1} summarises the levels, the tools used at each level and the number of tests.
+
+Unit tests check small pieces of logic in isolation, such as the knowledge-base tokenizer, the SLA policy and the ticket transition rules. Integration tests start the complete application in memory using ASP.NET Core's \texttt{WebApplicationFactory}, send real HTTP requests and check the responses, so they exercise routing, authentication, authorization, validation, business rules and the database together \cite{ch6aspnettests}. System tests then run the deployed application against PostgreSQL, the production database, and follow complete user scenarios from login to closure. Performance, security and manual exploratory testing complete the picture. User acceptance testing with real users is planned but has not yet been carried out; it is discussed in Section~6.4.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.42\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}@{}}
+\caption{Testing levels, tools and scope}
+\label{tab:ch6-1}\\
+\toprule
+\textbf{Level} & \textbf{Tool} & \textbf{Scope} & \textbf{Tests} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Level} & \textbf{Tool} & \textbf{Scope} & \textbf{Tests} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Unit & xUnit 2.9.3 & Tokenizer, category and priority guessing, SLA policy, QR code normalisation, ticket transition rules & 13 \\
+Integration & xUnit with WebApplicationFactory; SQLite test database & Each module through its REST API: authentication, tickets, attachments, bookings, chatbot, QR, reports, knowledge base & 32 \\
+System & Node.js test script over HTTP & Complete scenarios on the running application with PostgreSQL 18, covering every functional requirement & 29 cases (69 checks) \\
+Performance & Node.js test script & Response times of eight common operations and behaviour under 20 concurrent users & 8 operations \\
+Security & Integration and system tests; .NET dependency scan & Authentication, role and ownership checks, upload validation, security headers, vulnerable packages & Included above \\
+Manual and exploratory & Google Chrome and Microsoft Edge & Every screen at desktop and phone width; two-browser test of simultaneous users & All screens \\
+User acceptance & Planned & Representative students, academic staff and technical staff & Not yet run \\
+\end{longtable}
+\endgroup
+
+\subsection{Testing Environment}
+
+All tests were executed on the development workstation described in Table~\ref{tab:ch6-2}. The automated unit and integration tests use SQLite so that they run anywhere without a database server: each test class receives its own new database file, created from the same data model and loaded with the same demonstration data as the real system, and deleted afterwards. This keeps the tests independent of each other and repeatable. The system and performance tests, in contrast, were run against PostgreSQL 18, the database used in production.
+
+To avoid changing the demonstration data, the system tests used a separate PostgreSQL schema inside the development database. The application created its tables in that schema from the migrations, loaded the demonstration data and served the tests on its own instance, and the schema was removed after the run. A check before removal confirmed that the demonstration data had not been modified. The demonstration data contains six users covering the three roles, six facilities with their assets, seven knowledge-base articles and a set of sample tickets and bookings.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.68\linewidth-2\tabcolsep\relax}@{}}
+\caption{Testing environment}
+\label{tab:ch6-2}\\
+\toprule
+\textbf{Component} & \textbf{Configuration} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Component} & \textbf{Configuration} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Processor and memory & Intel Core i7-14700K (20 cores, 28 threads), 32 GB RAM \\
+Operating system & Microsoft Windows 11 Pro (build 26200) \\
+Runtime and SDK & .NET SDK 10.0.401, ASP.NET Core 10 \\
+Database (system tests) & PostgreSQL 18.6, local server, isolated test schema \\
+Database (automated tests) & SQLite, one new database file per test class \\
+Test frameworks & xUnit 2.9.3, Microsoft.AspNetCore.Mvc.Testing 10.0, Coverlet 6.0.4 for code coverage \\
+System and performance tests & Node.js 24.20 script calling the REST API \\
+Browsers (manual tests) & Google Chrome 157 and Microsoft Edge 157, desktop and 390-pixel phone width \\
+\end{longtable}
+\endgroup
+
+%========================================================
+\section{Test Cases and Execution}
+
+\subsection{Derivation of Test Cases}
+
+Test cases were derived directly from the requirements. Each functional requirement in Section~3.2.2 was turned into at least one positive test, showing that the system does what is required, and, wherever a rule could be broken, at least one negative test, showing that the system refuses what is not allowed. For example, FR18 (prevent conflicting bookings) is tested with an overlapping request, which must be refused, and with a back-to-back request that starts exactly when the approved booking ends, which must be accepted. This boundary case is important because a careless overlap check would wrongly refuse it.
+
+Equivalence partitioning and boundary values were used for inputs with limits: titles and descriptions that are too short, attachment files that are real, disguised or of a forbidden type, ticket transitions that are allowed and not allowed from each status, and booking windows that are empty, reversed or in the past. The non-functional requirements were tested through observable behaviour: security through access attempts by the wrong role or the wrong user, auditability through the audit log entries that each action must produce, and performance through measured response times.
+
+\subsection{Automated Unit and Integration Tests}
+
+The automated test suite contains 45 test cases in six test classes, summarised in Table~\ref{tab:ch6-3}. Some tests are parameterised, so one test method runs several times with different inputs; for example, the category-guessing test runs with five descriptions, including one written in Arabic. The suite is run with a single command, \texttt{dotnet test}, and finishes in about six seconds, which made it practical to run after every change.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.08\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.55\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}@{}}
+\caption{Automated test classes}
+\label{tab:ch6-3}\\
+\toprule
+\textbf{Test class} & \textbf{Tests} & \textbf{What is verified} & \textbf{Requirements} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Test class} & \textbf{Tests} & \textbf{What is verified} & \textbf{Requirements} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+AuthTests & 9 & Valid login returns a token and role; wrong password and unknown user give the same message; API requires a token; students are blocked from the dashboard, audit log and technician list; students cannot request or decide bookings; security headers are sent & FR1-FR3, NFR1 \\
+TicketTests & 10 & Full lifecycle from submission to rated closure; invalid transitions from New; requesters see only their own tickets; required fields; technical staff cannot submit; reopening; maintenance history on resolution; attachment type, content and count; QR-based submission & FR4-FR14, FR25, FR29 \\
+BookingTests & 7 & Overlap blocked after approval; conflict re-checked at decision time; Not Ready facility needs an override and users are notified; special requirements open a preparation ticket; modifying an approved booking returns it for approval with history; invalid windows; calendar hides other people's purpose from students & FR15-FR21, FR26 \\
+ChatbotTests & 4 & Resolved chat needs no ticket and credits the article; failed fixes escalate into a pre-filled ticket with transcript; sessions are private; an unknown problem offers escalation instead of an invented fix & FR27, FR28 \\
+ReportTests & 2 & Dashboard figures computed from records; knowledge base maintained only by technical staff & FR22, FR3 \\
+UnitTests & 13 & Tokenizer plurals, stop words and Arabic words; category guessing (5 cases); SLA states; QR code normalisation from label URLs (4 cases); transitions never skip resolution & FR8, FR27, FR29 \\
+Total & 45 &  &  \\
+\end{longtable}
+\endgroup
+
+\subsection{System Test Cases}
+
+The system test cases in Table~\ref{tab:ch6-4} follow the complete journeys of the three roles on the running system with PostgreSQL. They were written as an automated script that calls the REST API in the same order as a user would act through the interface, so the whole set can be repeated in under a minute. Each test case consists of one or more checks; a case passes only if all of its checks pass. Together the 29 cases contain 69 individual checks and cover all thirty functional requirements and the security, auditability and performance requirements.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.08\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.27\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.14\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.11\linewidth-2\tabcolsep\relax}@{}}
+\caption{System test cases and results}
+\label{tab:ch6-4}\\
+\toprule
+\textbf{ID} & \textbf{Test case} & \textbf{Input and expected result} & \textbf{Req.} & \textbf{Result} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{ID} & \textbf{Test case} & \textbf{Input and expected result} & \textbf{Req.} & \textbf{Result} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+ST-01 & Login for each role & Valid credentials for student, academic and technical users; token returned with the correct role & FR1, FR2 & Pass \\
+ST-02 & Failed login & Wrong password and unknown username; both refused (401) with the same message & FR1, NFR1 & Pass \\
+ST-03 & Request without token & GET /api/tickets with no token; refused (401) & FR1 & Pass \\
+ST-04 & Role-based access & Student opens dashboard, audit log and article editor; refused (403) & FR3 & Pass \\
+ST-05 & Required ticket fields & Ticket with short text and no category or priority; refused (400) & FR5 & Pass \\
+ST-06 & Submit a ticket & Valid ticket; created with number TCK-2026-00007, status New and SLA due dates & FR4, FR5, FR7 & Pass \\
+ST-07 & Attachments & Real PNG accepted; text file renamed to .png and an .exe file refused (400) & FR6, NFR1 & Pass \\
+ST-08 & Ticket privacy & Second student opens the first student's ticket; not found (404) and absent from list & FR3, FR9 & Pass \\
+ST-09 & Assign a ticket & Technician assigns the ticket; status Assigned with assignee recorded & FR11, FR25 & Pass \\
+ST-10 & Lifecycle rules & Assigned to Closed refused (409); Resolved without summary refused (400); requester status change refused (403) & FR8, FR13 & Pass \\
+ST-11 & Progress visibility & Technician moves ticket to In Progress with a note; requester sees status and note & FR10, FR12 & Pass \\
+ST-12 & Resolve, close and rate & Resolve with summary, requester confirms closure and rates 5; timestamps and feedback stored & FR13, FR14 & Pass \\
+ST-13 & Reopen & Requester reopens a resolved ticket with a reason; back to In Progress, reopen count 1 & FR8 & Pass \\
+ST-14 & Notifications & Requester's notification list contains the ticket status change & FR23 & Pass \\
+ST-15 & Search and filter & Filter by status and category returns only matching tickets; free-text search works & FR24 & Pass \\
+ST-16 & Request a booking & Academic requests a lab; status Requested with number BKG-yyyy-nnnnn; student request refused (403) & FR15, FR16, FR19 & Pass \\
+ST-17 & Approve a booking & Technician approves with a reason; status Approved and reason stored & FR20 & Pass \\
+ST-18 & Prevent conflicts & Overlapping request refused (409); back-to-back request accepted & FR18 & Pass \\
+ST-19 & Calendar & Approved booking appears in the weekly calendar; its purpose is hidden from a student & FR17 & Pass \\
+ST-20 & Modify and cancel & Booking modified, then cancelled; history keeps all three actions & FR21 & Pass \\
+ST-21 & Reject a booking & Rejection without a reason refused (400); with a reason stored as Rejected & FR20 & Pass \\
+ST-22 & Facility readiness & Not Ready without a note refused (400); with a note accepted and logged in the history & FR26 & Pass \\
+ST-23 & Assistant suggestion & Message about Wi-Fi disconnecting; the matching knowledge-base article is suggested & FR27 & Pass \\
+ST-24 & Escalation & Fix reported as not working, chat escalated; draft lists tried fixes, category Network; ticket created with transcript & FR28 & Pass \\
+ST-25 & QR code & Label a-prj-101 resolves to the asset; ticket from the code gets asset PRJ-101 and location; unknown code not found (404) & FR29 & Pass \\
+ST-26 & Dashboard & Dashboard shows ticket count, SLA compliance and the blocked booking conflict & FR22 & Pass \\
+ST-27 & Audit log & Log contains login, failed login, ticket creation, booking approval and conflict, readiness change and escalation & NFR2 & Pass \\
+ST-28 & Security headers & Content-Security-Policy, X-Frame-Options and X-Content-Type-Options present & NFR1 & Pass \\
+ST-29 & PWA files & Web manifest and service worker are served & FR30 & Pass \\
+\end{longtable}
+\endgroup
+
+\subsection{Manual and Exploratory Testing}
+
+Manual testing was carried out by the team on every screen of the web client in Google Chrome and Microsoft Edge, at desktop width and at a phone width of 390 pixels using the browsers' device emulation. For each screen the testers checked that the layout and navigation matched the role, that forms showed clear validation messages, that dates and numbers were displayed consistently, and that each action produced the expected result in the other roles' views. The screenshots in Chapter 5 show the same version of the system that was tested.
+
+A two-browser test was also performed to check the interaction between roles in real time. One browser was signed in as a student and the other as a technician, and the two users worked on the same ticket: the student submitted it, the technician assigned, updated and resolved it, and the student then confirmed closure and gave feedback. The notifications, status changes and history appeared correctly on both sides. Manual testing found two of the defects listed in Section~6.3.4, both related to regional settings, which automated tests on a single configuration had not revealed.
+
+\subsection{Test Execution}
+
+The automated suite was run after every development increment described in Section~5.1.1, so that a change in one module could not silently break another. The final execution of all levels took place on 12 November 2026. The unit and integration tests were run with \texttt{dotnet test}, which also recorded a results log and a code-coverage report produced by Coverlet \cite{ch6coverlet}. The system and performance tests were then run against the PostgreSQL instance, and their results were saved as a structured file for analysis.
+
+Test results were recorded automatically rather than by hand. The xUnit results log lists every test case with its outcome and duration, the coverage report lists the lines executed in each source file, and the system-test results file lists every check with its outcome and every measured response time. These files are the source of all figures in Section~6.3, which makes the results reproducible: running the same commands on the same version of the system produces the same outcomes.
+
+%========================================================
+\section{Results Analysis and Bug Tracking}
+
+\subsection{Summary of Results}
+
+Table~\ref{tab:ch6-5} summarises the outcome of the final test run. All 45 automated tests and all 29 system test cases passed, no package with a known vulnerability was found in the application's dependencies, and no request failed during the load test. Because every test case was traced to a requirement, these results show that each functional requirement of Section~3.2.2 has been verified by at least one passing test at the system level, and most of them also at the integration level.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-2\tabcolsep\relax}@{}}
+\caption{Summary of test results (final run, 12 November 2026)}
+\label{tab:ch6-5}\\
+\toprule
+\textbf{Level} & \textbf{Executed} & \textbf{Passed} & \textbf{Failed} & \textbf{Notes} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Level} & \textbf{Executed} & \textbf{Passed} & \textbf{Failed} & \textbf{Notes} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Unit and integration & 45 tests & 45 & 0 & Whole suite runs in about 6 seconds \\
+System (PostgreSQL) & 29 cases, 69 checks & 29 & 0 & All functional requirements covered \\
+Performance & 8 operations, 750 timed requests & All & 0 & Medians between 2.2 and 36.2 ms \\
+Load & 20 users, 200 requests & 200 & 0 & No errors; about 1,450 requests per second \\
+Dependency scan & 2 projects & Clean & 0 & No known vulnerable packages \\
+Manual & All screens, 2 browsers & - & - & Two defects found and fixed (D-01, D-06) \\
+\end{longtable}
+\endgroup
+
+\subsection{Code Coverage}
+
+Code coverage measures how much of the source code is executed by the automated tests. It does not prove that the code is correct, but it shows which parts of the code are not tested at all. Coverage was measured with Coverlet during the final run of the 45 automated tests. Generated files (database migrations and compiler-generated code) were excluded, because they are not written by the team. Table~\ref{tab:ch6-6} shows the results by area: overall, 84.1\% of the hand-written backend lines are executed by the automated tests.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.2\linewidth-2\tabcolsep\relax}@{}}
+\caption{Line coverage of the automated tests by area}
+\label{tab:ch6-6}\\
+\toprule
+\textbf{Area} & \textbf{Lines} & \textbf{Covered} & \textbf{Coverage} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Area} & \textbf{Lines} & \textbf{Covered} & \textbf{Coverage} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Services (business rules) & 1,440 & 1,164 & 80.8\% \\
+Controllers (HTTP layer) & 130 & 73 & 56.2\% \\
+Data (database context, seed data) & 302 & 302 & 100.0\% \\
+Domain (entities) & 199 & 189 & 95.0\% \\
+Infrastructure (errors, roles) & 36 & 30 & 83.3\% \\
+Program.cs (startup and security) & 110 & 107 & 97.3\% \\
+Total & 2,217 & 1,865 & 84.1\% \\
+\end{longtable}
+\endgroup
+
+The most important business rules are covered almost completely: the authentication service and the SLA policy reach 100\%, the knowledge-base service 99.2\%, the chatbot service 98.9\%, the report service 96.3\%, the booking service 89.6\% and the ticket service 85.8\%. The lower figures have clear explanations. The language-model client reaches 25\% because the automated tests deliberately run without an API key, so only its fallback path is executed. The facility service reaches 38.1\% because the automated tests focus on readiness rules, while creating and editing facilities and assets is covered by the system tests and manual testing rather than by automated integration tests. The controllers reach 56.2\% because several of their endpoints, such as the notification and audit-log endpoints, are exercised only by the system tests, which are not included in this measurement. These gaps are addressed in Section~6.4.
+
+\subsection{Performance Results}
+
+NFR4 requires that common actions respond within a reasonable time under normal load. Usability research commonly uses 0.1 second as the limit for a response to feel instantaneous and 1 second as the limit for the user's flow of thought to stay uninterrupted \cite{ch6nielsen}; these limits were used as the benchmark. Each of eight common operations was called 100 times in a row (50 times for ticket submission, since it creates records) after ten warm-up calls, and the median, the 95th percentile and the maximum response time were recorded. Table~\ref{tab:ch6-7} and Figure~\ref{fig:ch6-1} show the results.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.4\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-2\tabcolsep\relax}@{}}
+\caption{Measured response times on PostgreSQL (milliseconds)}
+\label{tab:ch6-7}\\
+\toprule
+\textbf{Operation} & \textbf{Calls} & \textbf{Median} & \textbf{95th pct.} & \textbf{Maximum} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Operation} & \textbf{Calls} & \textbf{Median} & \textbf{95th pct.} & \textbf{Maximum} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Login & 100 & 36.2 & 37.8 & 38.5 \\
+Ticket queue (25 per page) & 100 & 3.6 & 4.7 & 30.9 \\
+Ticket detail & 100 & 5.2 & 7.1 & 8.0 \\
+Booking calendar (7 days) & 100 & 2.2 & 2.7 & 4.5 \\
+Knowledge-base search & 100 & 2.3 & 3.7 & 4.9 \\
+QR code lookup & 100 & 3.7 & 4.8 & 5.8 \\
+Operations dashboard & 100 & 3.8 & 4.6 & 6.0 \\
+Submit ticket & 50 & 6.9 & 8.3 & 9.1 \\
+\end{longtable}
+\endgroup
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth,height=0.68\textheight,keepaspectratio]{ch6/response-times.png}
+\caption{Median and 95th-percentile response times of common operations.}
+\label{fig:ch6-1}
+\end{figure}
+\FloatBarrier
+
+Every operation responded well below the 0.1-second limit, with medians between 2.2 and 36.2 milliseconds. Login is the slowest operation by design: passwords are verified with a deliberately slow, salted hashing function so that stolen password hashes are hard to crack, and about 36 milliseconds per login is an acceptable cost for this protection. In the load test, 20 simulated users each opened the ticket queue ten times at the same moment. All 200 requests succeeded, the median response time was 4.6 milliseconds, the 95th percentile was 66.4 milliseconds, and the server handled about 1,450 requests per second. These results satisfy NFR4 with a large margin. They must, however, be read with care: the tests ran on a powerful workstation with the database on the same machine, without network delay, and with a small data set. Section~6.4 describes the load testing planned for a realistic deployment.
+
+\subsection{Defects Found and Bug Tracking}
+
+Testing found six defects during development, listed in Table~\ref{tab:ch6-8}. Each defect was given a severity based on its effect on users: High for wrong or misleading records, Medium for incorrect behaviour that users could notice, and Low for cosmetic problems or problems affecting only the test setup. Defects were fixed as soon as they were found, before work continued on new features. They were recorded informally in the team's working notes and fixed in the project's GitHub repository; a formal issue tracker was not used, which is a weakness discussed in Section~6.4.
+
+Where a defect could be reproduced automatically, a test that exposed it was added or adjusted, the code was fixed, and the defect was considered closed only when that test and the whole existing suite passed. This prevents the same defect from returning unnoticed later. The two defects found through manual testing, D-01 and D-06, were caused by the regional settings of the computer and the browser. They were fixed in configuration and checked again manually; in the final run, system test ST-06 also shows the corrected ticket number TCK-2026-00007.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.07\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.32\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.12\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.1\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-2\tabcolsep\relax}@{}}
+\caption{Defects found during testing}
+\label{tab:ch6-8}\\
+\toprule
+\textbf{ID} & \textbf{Defect} & \textbf{Found by} & \textbf{Severity} & \textbf{Fix and verification} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{ID} & \textbf{Defect} & \textbf{Found by} & \textbf{Severity} & \textbf{Fix and verification} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+D-01 & On a computer with Saudi regional settings, ticket numbers used the Hijri year (TCK-1448-...) & Manual & High & Application culture fixed to invariant at start-up; verified manually, and ST-06 shows TCK-2026-00007 \\
+D-02 & SQLite returned timestamps without a UTC marker, so SLA deadlines differed between SQLite and PostgreSQL & Integration & Medium & All timestamps stored and read as UTC with a converter for SQLite; SLA tests pass on SQLite and due dates are correct in the PostgreSQL system tests \\
+D-03 & The assistant suggested a popular article that did not match the problem & Integration & Medium & Relevance threshold applied before the popularity bonus; covered by the unknown-problem chatbot test \\
+D-04 & Light stemming produced different word forms for some plurals, so matching keywords were missed & Unit & Low & Stemming rules tightened and applied identically to queries and articles; covered by the tokenizer test \\
+D-05 & The login rate limit (10 per minute) caused the test suite to fail when many tests signed in & Integration & Low & Limit made configurable and raised only in the test host; whole suite passes \\
+D-06 & With an Arabic browser language, dates appeared in mixed formats & Manual & Low & Display format fixed to one locale in the client; verified manually \\
+\end{longtable}
+\endgroup
+
+No defect remains open from the final test run. One known limitation, however, is not a defect in the tested behaviour but a gap in what was tested: two technicians approving two overlapping booking requests at exactly the same moment could, in theory, both succeed, because the overlap check runs in the application before the approval is saved (Section~5.4.3). This situation was not covered by any test case, and it is the first item in the plan for future testing.
+
+%========================================================
+\section{Discussion on Future Testing and Improvements}
+
+\subsection{User Acceptance Testing}
+
+The most important testing not yet performed is user acceptance testing (UAT) with real users, which the GP1 report planned for GP2. The tests in this chapter show that the system works as specified, but only real students, academic staff and technical staff can confirm that it is useful and easy to use in their daily work. The planned UAT will invite about ten students, five academic staff members and three technical staff members of FCIT, which covers every role and the main differences in technical experience identified in the user analysis of Chapter 3.
+
+Each participant will complete realistic tasks for their role, such as reporting a projector fault by scanning its QR label, booking a lab for a session, or handling a ticket from assignment to closure, while a team member records whether the task was completed, how long it took and where the participant hesitated. Afterwards participants will fill in the System Usability Scale (SUS) questionnaire \cite{ch6sus} and answer open questions. The acceptance criteria will be a task completion rate of at least 90\% and an average SUS score of at least 68, which is the commonly used average. Problems found will be prioritised in the same way as the defects in Table~\ref{tab:ch6-8}.
+
+\subsection{Improving the Automated Tests}
+
+Several improvements will make the automated testing stronger. First, a continuous-integration pipeline, for example with GitHub Actions, should run the full test suite automatically on every push, using a PostgreSQL service container so that the integration tests also run on the production database and not only on SQLite. Second, the coverage gaps identified in Section~6.3.2 should be closed by adding integration tests for creating and editing facilities and assets, for the notification and audit-log endpoints, and for the language-model client using a simulated API, so that its success and failure paths are both tested without a real key. Third, a concurrency test should send two simultaneous approvals of overlapping bookings; it is expected to expose the race condition described in Section~6.3.4, and it will then verify the planned database-level exclusion constraint.
+
+In addition, bug tracking should move from the team's working notes to GitHub Issues, so that each defect is linked to the commit that fixes it and to the test that proves the fix. This gives the Technical Environment Unit a visible history of quality after the project is handed over.
+
+\subsection{Performance, Security and Accessibility Testing}
+
+The performance results in Section~6.3.3 were measured under ideal conditions. Before production use, the load test should be repeated on the target server with network latency, a realistic volume of data (for example a full semester of tickets and bookings) and a peak load representing the start of a teaching week, using a dedicated tool such as k6 or Apache JMeter. Security testing should be extended with an automated scan of the running application using a tool such as OWASP ZAP, guided by the OWASP Web Security Testing Guide \cite{ch6wstg}, and with a review of the deployed server configuration. The dependency scan should be repeated regularly, because new vulnerabilities are published after a package is installed.
+
+Finally, the interface should be tested for accessibility against the Web Content Accessibility Guidelines (WCAG) 2.1 \cite{ch6wcag}, with automated checks and keyboard-only and screen-reader testing, and the Progressive Web App should be tested on real Android and iOS phones, including installation on the home screen, camera access for QR scanning and behaviour when the connection is lost. Together with user acceptance testing, these activities will move the platform from a system that is verified against its specification to one that is validated by its users and ready for real campus use.
+
+%========================
+% Chapter 7
+%========================
+
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+This chapter closes the report. It revisits the problem that motivated the project and the difficulties met while solving it, summarises the findings of the two project phases against the objectives set in Chapter 1, describes how the platform can be developed further, and ends with an overall conclusion.
+
+%========================================================
+\section{Problems and Difficulties}
+
+The project started from a clear problem, stated in Section~1.2: technical support requests, facility bookings and asset readiness at the university were handled through fragmented channels such as e-mail, chat messages, paper forms and spreadsheets. As a result, requests were hard to follow from submission to closure, ownership was often unclear, service performance could not be measured, and reports had to be assembled by hand. The goal was therefore not only to digitise these services, but to govern them: every request had to have an owner, a controlled lifecycle, a complete history and measurable timing.
+
+The first difficulty, during GP1, was understanding real workflows without structured historical data. Because no unified system existed, the team had to reconstruct typical journeys through scenarios and published benchmarks rather than from operational logs. A second difficulty was balancing governance with usability: every mandatory field and controlled status adds accountability but also adds effort for users. This was handled by keeping the minimum required data small, enforcing it at the point of entry, and letting the system record timestamps, history and audit entries automatically instead of asking users for them.
+
+During GP2 the difficulties became technical and scheduling ones, discussed in detail in Section~5.4. The most significant was scope: building a native mobile application in addition to the web platform was not realistic within the semester, so mobile access was delivered as a Progressive Web App with the same functions and a single code base. The AI assistant raised the question of reliability, since a design that depends fully on an external language model fails when the service is unavailable and may suggest fixes that are not documented; it was solved by placing retrieval from the knowledge base inside the platform and making the language model an optional layer. Smaller but instructive problems came from the environment, such as regional calendar settings that changed ticket numbers and time-zone handling that differed between databases. These were found through testing on more than one configuration, which shows why testing must reflect the real environment.
+
+These difficulties taught the team three lessons about planning and execution. First, a careful analysis and design phase reduces risk: because the data model, workflows and requirements were fixed in GP1, implementation in GP2 rarely had to revisit design decisions. Second, delivering the system in small vertical slices, each verified by automated tests, kept a working version available at all times and made late changes safe. Third, scope decisions should be made early and stated openly; replacing the native application with a Progressive Web App was a deliberate trade-off, and recording it as such kept the project on schedule without hiding the change.
+
+%========================================================
+\section{Findings}
+
+The main finding of the project is that a governance-oriented platform for university technical services is both feasible and practical with mainstream, well-supported technology. The implemented system meets all thirty functional requirements of Section~3.2.2, and the testing in Chapter 6 verified each of them: all 45 automated unit and integration tests passed on an SQLite test database, all 29 system test cases passed against PostgreSQL 18, the automated tests execute 84.1\% of the hand-written backend code, and the median response times of the eight measured operations ranged from 2.2 to 36.2 milliseconds on the development machine. Table~\ref{tab:ch7-1} relates the results to the seven objectives set in Section~1.3.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.48\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}@{}}
+\caption{Achievement of the project objectives}
+\label{tab:ch7-1}\\
+\toprule
+\textbf{Objective} & \textbf{How it was achieved} & \textbf{Evidence} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Objective} & \textbf{How it was achieved} & \textbf{Evidence} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1. Improve the user experience for all users & One platform for the three roles with role-specific navigation, simple forms, clear status badges and notifications & Manual and two-browser testing; Figures 5.2 to 5.8 \\
+2. Full tracking from submission to closure & Unique ticket and booking numbers, controlled lifecycles and a complete history of every change & ST-06 to ST-13, ST-20 \\
+3. Accountability and SLA monitoring & Every ticket has an owner and SLA deadlines by priority; resolution requires a summary; all key actions are audited & ST-09, ST-10, ST-27; SLA unit test \\
+4. Central registry for assets and readiness & Facility and asset registry with readiness states, readiness history and maintenance log, linked to bookings & ST-22; booking readiness tests \\
+5. Reliable dashboards and reports & Operations dashboard computed directly from records: SLA compliance, MTTR, backlog ageing, workload, utilisation, recurring faults & ST-26; report tests \\
+6. Reduce avoidable tickets with AI support & Knowledge-base assistant that suggests documented fixes and escalates into a pre-filled ticket only when needed & ST-23, ST-24; chatbot tests \\
+7. Mobile and QR-code access & Installable Progressive Web App with camera QR scanning that fills the asset and location automatically & ST-25, ST-29; mobile testing \\
+\end{longtable}
+\endgroup
+
+Several further insights came from building and testing the system. The GP1 finding that booking problems are often caused by facility readiness, not only by calendar overlaps, was confirmed in implementation: linking the booking decision to the facility's readiness state, and opening preparation tickets automatically, made the booking and asset modules work as one process. A second insight is that governance rules are most reliable when they are enforced centrally in the services and the database rather than in the user interface, because then no screen, client or future integration can bypass them. A third is that an AI assistant built on retrieval from a maintained knowledge base remains useful and predictable even without a language model, while the language model adds natural wording when it is available. Compared with the categories of existing solutions analysed in Chapter 2, the platform shows that ticketing, booking and asset readiness, which are usually separate products, can share one data model and one audit trail, which is exactly the cross-module visibility gap identified in Section~2.2.5.
+
+The findings also have limits that must be stated honestly. The platform has been verified against its specification but not yet validated by real users, since user acceptance testing is still planned. It has run in a development environment rather than on a university server, its performance was measured on a single powerful machine with a small data set, and one concurrency case in booking approval remains open. These limits do not change the main finding, but they define the work needed before the platform is used in daily operations.
+
+%========================================================
+\section{Future Work}
+
+The immediate next steps follow directly from the limitations above. User acceptance testing with students, academic staff and technical staff of FCIT should be carried out as planned in Section~6.4.1, using realistic tasks and the System Usability Scale, and its results should guide a round of usability improvements. The platform should then be deployed on a university-hosted server behind HTTPS with a dedicated PostgreSQL server and regular backups, and load testing should be repeated there with realistic data volumes. On the technical side, a database-level exclusion constraint should close the booking concurrency gap, SLA deadlines should be calculated in working hours rather than calendar time, and a continuous-integration pipeline should run the test suite on every change.
+
+In the medium term, several features would make the platform more convenient and more intelligent. Integration with the university's single sign-on would remove the need for separate accounts and make the platform part of the institutional ecosystem. Operating-system push notifications, and if needed a native mobile application, would replace the current in-app notifications for users who want immediate alerts. The assistant could move from keyword search to semantic search, so that problems described in different words still find the right article, and the language-model layer could be enabled with an institutional agreement for the API. Technical staff could also turn resolved tickets into new knowledge-base articles more easily, so that the assistant improves with every solved problem.
+
+In the long term, as the platform accumulates real operational data, the directions identified in GP1 become possible. Predictive maintenance could use ticket history to identify assets that are likely to fail before they disrupt a teaching session; the recurring-fault report already lists the assets that would feed such a model. Integration with sensors in labs and rooms could raise readiness alerts automatically. Institutional policies, such as approval rules for long bookings or data-minimisation rules aligned with the Saudi Personal Data Protection Law, could be encoded directly in the workflows. Finally, the same governance model could be extended from the Technical Environment Unit to other service units of the university.
+
+%========================================================
+\section{Conclusion}
+
+This project set out to replace fragmented handling of technical support, facility booking and asset readiness at King Abdulaziz University with a single governed platform. In GP1 the team analysed the problem, specified functional and non-functional requirements for three user roles, and designed the architecture, data model, workflows and interfaces. In GP2 that design was implemented as the Digital Governance Platform for Technical Services, an ASP.NET Core application with a PostgreSQL database, an installable web client, an AI-assisted troubleshooting assistant and QR-code identification of assets and rooms, and it was verified through unit, integration, system, performance and security testing.
+
+The result meets the objectives set at the start of the project. Every request now has an owner, a controlled lifecycle, SLA deadlines and a complete, auditable history; booking requests are checked for conflicts and connected to facility readiness, with protection against simultaneous approvals left as a planned improvement (Section~7.3); common problems can be solved by the assistant before they become tickets; and dashboards are produced directly from the records instead of being assembled by hand. In this way the platform turns daily operational work into reliable data as a natural by-product, which is the foundation of the governance, measurement and continuous improvement emphasised by the national digital transformation direction described in Chapter 1.
+
+The project also showed the value of disciplined engineering: a design completed before coding, small verified increments, automated tests traced to requirements, and honest recording of trade-offs and limitations. With user acceptance testing and deployment as the next steps, the platform is ready to move from a verified prototype to a service used on campus, and it provides a solid base on which the university can build more intelligent and better connected technical services in the future.
+
+%========================
+% References
+%========================
+\clearpage
+\bibliographystyle{IEEEtran}
+\bibliography{Refs}
+
+\end{document}

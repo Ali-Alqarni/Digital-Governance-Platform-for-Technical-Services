@@ -1,0 +1,85 @@
+%========================
+% Chapter 7
+%========================
+% Images: Figures/ch7/. Bibliography entries: chapter7-refs.bib (append to Refs.bib).
+
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+This chapter closes the report. It revisits the problem that motivated the project and the difficulties met while solving it, summarises the findings of the two project phases against the objectives set in Chapter 1, describes how the platform can be developed further, and ends with an overall conclusion.
+
+%========================================================
+\section{Problems and Difficulties}
+
+The project started from a clear problem, stated in Section~1.2: technical support requests, facility bookings and asset readiness at the university were handled through fragmented channels such as e-mail, chat messages, paper forms and spreadsheets. As a result, requests were hard to follow from submission to closure, ownership was often unclear, service performance could not be measured, and reports had to be assembled by hand. The goal was therefore not only to digitise these services, but to govern them: every request had to have an owner, a controlled lifecycle, a complete history and measurable timing.
+
+The first difficulty, during GP1, was understanding real workflows without structured historical data. Because no unified system existed, the team had to reconstruct typical journeys through scenarios and published benchmarks rather than from operational logs. A second difficulty was balancing governance with usability: every mandatory field and controlled status adds accountability but also adds effort for users. This was handled by keeping the minimum required data small, enforcing it at the point of entry, and letting the system record timestamps, history and audit entries automatically instead of asking users for them.
+
+During GP2 the difficulties became technical and scheduling ones, discussed in detail in Section~5.4. The most significant was scope: building a native mobile application in addition to the web platform was not realistic within the semester, so mobile access was delivered as a Progressive Web App with the same functions and a single code base. The AI assistant raised the question of reliability, since a design that depends fully on an external language model fails when the service is unavailable and may suggest fixes that are not documented; it was solved by placing retrieval from the knowledge base inside the platform and making the language model an optional layer. Smaller but instructive problems came from the environment, such as regional calendar settings that changed ticket numbers and time-zone handling that differed between databases. These were found through testing on more than one configuration, which shows why testing must reflect the real environment.
+
+These difficulties taught the team three lessons about planning and execution. First, a careful analysis and design phase reduces risk: because the data model, workflows and requirements were fixed in GP1, implementation in GP2 rarely had to revisit design decisions. Second, delivering the system in small vertical slices, each verified by automated tests, kept a working version available at all times and made late changes safe. Third, scope decisions should be made early and stated openly; replacing the native application with a Progressive Web App was a deliberate trade-off, and recording it as such kept the project on schedule without hiding the change.
+
+%========================================================
+\section{Findings}
+
+The main finding of the project is that a governance-oriented platform for university technical services is both feasible and practical with mainstream, well-supported technology. The implemented system meets all thirty functional requirements of Section~3.2.2, and the testing in Chapter 6 verified each of them: all 45 automated tests and all 29 system test cases passed on PostgreSQL, the automated tests execute 84.1\% of the hand-written backend code, and common operations respond in a few milliseconds. Table~\ref{tab:ch7-1} relates the results to the seven objectives set in Section~1.3.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{6pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.3\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.48\linewidth-2\tabcolsep\relax}
+>{\raggedright\arraybackslash}p{\dimexpr 0.22\linewidth-2\tabcolsep\relax}@{}}
+\caption{Achievement of the project objectives}
+\label{tab:ch7-1}\\
+\toprule
+\textbf{Objective} & \textbf{How it was achieved} & \textbf{Evidence} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Objective} & \textbf{How it was achieved} & \textbf{Evidence} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1. Improve the user experience for all users & One platform for the three roles with role-specific navigation, simple forms, clear status badges and notifications & Manual and two-browser testing; Figures 5.2 to 5.8 \\
+2. Full tracking from submission to closure & Unique ticket and booking numbers, controlled lifecycles and a complete history of every change & ST-06 to ST-13, ST-20 \\
+3. Accountability and SLA monitoring & Every ticket has an owner and SLA deadlines by priority; resolution requires a summary; all key actions are audited & ST-09, ST-10, ST-27; SLA unit test \\
+4. Central registry for assets and readiness & Facility and asset registry with readiness states, readiness history and maintenance log, linked to bookings & ST-22; booking readiness tests \\
+5. Reliable dashboards and reports & Operations dashboard computed directly from records: SLA compliance, MTTR, backlog ageing, workload, utilisation, recurring faults & ST-26; report tests \\
+6. Reduce avoidable tickets with AI support & Knowledge-base assistant that suggests documented fixes and escalates into a pre-filled ticket only when needed & ST-23, ST-24; chatbot tests \\
+7. Mobile and QR-code access & Installable Progressive Web App with camera QR scanning that fills the asset and location automatically & ST-25, ST-29; mobile testing \\
+\end{longtable}
+\endgroup
+
+Several further insights came from building and testing the system. The GP1 finding that booking problems are often caused by facility readiness, not only by calendar overlaps, was confirmed in implementation: linking the booking decision to the facility's readiness state, and opening preparation tickets automatically, made the booking and asset modules work as one process. A second insight is that governance rules are most reliable when they are enforced centrally in the services and the database rather than in the user interface, because then no screen, client or future integration can bypass them. A third is that an AI assistant built on retrieval from a maintained knowledge base remains useful and predictable even without a language model, while the language model adds natural wording when it is available. Compared with the categories of existing solutions analysed in Chapter 2, the platform shows that ticketing, booking and asset readiness, which are usually separate products, can share one data model and one audit trail, which is exactly the cross-module visibility gap identified in Section~2.2.5.
+
+The findings also have limits that must be stated honestly. The platform has been verified against its specification but not yet validated by real users, since user acceptance testing is still planned. It has run in a development environment rather than on a university server, its performance was measured on a single powerful machine with a small data set, and one concurrency case in booking approval remains open. These limits do not change the main finding, but they define the work needed before the platform is used in daily operations.
+
+%========================================================
+\section{Future Work}
+
+The immediate next steps follow directly from the limitations above. User acceptance testing with students, academic staff and technical staff of FCIT should be carried out as planned in Section~6.4.1, using realistic tasks and the System Usability Scale, and its results should guide a round of usability improvements. The platform should then be deployed on a university-hosted server behind HTTPS with a dedicated PostgreSQL server and regular backups, and load testing should be repeated there with realistic data volumes. On the technical side, a database-level exclusion constraint should close the booking concurrency gap, SLA deadlines should be calculated in working hours rather than calendar time, and a continuous-integration pipeline should run the test suite on every change.
+
+In the medium term, several features would make the platform more convenient and more intelligent. Integration with the university's single sign-on would remove the need for separate accounts and make the platform part of the institutional ecosystem. Operating-system push notifications, and if needed a native mobile application, would replace the current in-app notifications for users who want immediate alerts. The assistant could move from keyword search to semantic search, so that problems described in different words still find the right article, and the language-model layer could be enabled with an institutional agreement for the API. Technical staff could also turn resolved tickets into new knowledge-base articles more easily, so that the assistant improves with every solved problem.
+
+In the long term, as the platform accumulates real operational data, the directions identified in GP1 become possible. Predictive maintenance could use ticket history to identify assets that are likely to fail before they disrupt a teaching session; the recurring-fault report already lists the assets that would feed such a model. Integration with sensors in labs and rooms could raise readiness alerts automatically. Institutional policies, such as approval rules for long bookings or data-minimisation rules aligned with the Saudi Personal Data Protection Law, could be encoded directly in the workflows. Finally, the same governance model could be extended from the Technical Environment Unit to other service units of the university.
+
+%========================================================
+\section{Conclusion}
+
+This project set out to replace fragmented handling of technical support, facility booking and asset readiness at King Abdulaziz University with a single governed platform. In GP1 the team analysed the problem, specified functional and non-functional requirements for three user roles, and designed the architecture, data model, workflows and interfaces. In GP2 that design was implemented as the Digital Governance Platform for Technical Services, an ASP.NET Core application with a PostgreSQL database, an installable web client, an AI-assisted troubleshooting assistant and QR-code identification of assets and rooms, and it was verified through unit, integration, system, performance and security testing.
+
+The result meets the objectives set at the start of the project. Every request now has an owner, a controlled lifecycle, SLA deadlines and a complete, auditable history; bookings are protected against conflicts and connected to facility readiness; common problems can be solved by the assistant before they become tickets; and dashboards are produced directly from the records instead of being assembled by hand. In this way the platform turns daily operational work into reliable data as a natural by-product, which is the foundation of the governance, measurement and continuous improvement emphasised by the national digital transformation direction described in Chapter 1.
+
+The project also showed the value of disciplined engineering: a design completed before coding, small verified increments, automated tests traced to requirements, and honest recording of trade-offs and limitations. With user acceptance testing and deployment as the next steps, the platform is ready to move from a verified prototype to a service used on campus, and it provides a solid base on which the university can build more intelligent and better connected technical services in the future.

@@ -1,5 +1,7 @@
 ﻿// Caches the application shell so the app opens without a connection (ticket drafts are kept in
 // localStorage by the page). API calls always go to the network and are never cached.
+// هذا الـ Service Worker: يخلي الموقع يتثبت كتطبيق على الجوال، ويحفظ واجهة التطبيق عشان تفتح بسرعة
+// بيانات الـ API ما تنحفظ هنا أبداً، دايماً تجي من السيرفر عشان تكون محدثة
 const CACHE = 'dgp-shell-v2';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/fcit-kau-logo.png',

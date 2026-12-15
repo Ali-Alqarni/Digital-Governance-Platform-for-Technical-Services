@@ -32,6 +32,7 @@ export async function bookingListView(root, _params, query) {
 }
 
 /** Booking request form (wireframe 4.14). Also used to modify an existing request (FR21). */
+// هذي صفحة فورم الحجز. تفتح لما الدكتور يضغط Request booking
 export async function bookingNewView(root, params, query) {
   const facilities = await api.get('/api/facilities', { bookableOnly: true });
   const existing = params.id ? await api.get(`/api/bookings/${params.id}`) : null;
@@ -51,6 +52,7 @@ export async function bookingNewView(root, params, query) {
 
   const availability = h('div', { class: 'small' });
   const readiness = h('div');
+  // أول ما يختار المعمل والتاريخ، نجيب الحجوزات الموجودة ذاك اليوم ونعرضها، عشان يشوف الأوقات المحجوزة قبل لا يرسل
   async function refreshAvailability() {
     const fid = facilitySel.value;
     const f = facilities.find((x) => String(x.id) === fid);
@@ -82,6 +84,7 @@ export async function bookingNewView(root, params, query) {
       h('button', { class: 'btn btn-brand', type: 'submit' }, icon('send', 'me-1'), existing ? 'Save changes' : 'Submit request'),
       h('a', { class: 'btn btn-light', href: existing ? `#/bookings/${existing.id}` : '#/bookings' }, 'Cancel'))),
   async () => {
+    // هنا يشتغل أول شي بعد الضغط على Submit request: نجمع التاريخ والوقت ونتأكد إن وقت النهاية بعد البداية
     const startAt = new Date(`${dateIn.value}T${fromIn.value}`);
     const endAt = new Date(`${dateIn.value}T${toIn.value}`);
     if (endAt <= startAt) throw new Error('End time must be after start time.');
@@ -89,6 +92,7 @@ export async function bookingNewView(root, params, query) {
       facilityId: Number(facilitySel.value), startAt: startAt.toISOString(), endAt: endAt.toISOString(),
       purpose: purposeIn.value, specialRequirements: specialIn.value || null, attendees: attendeesIn.value ? Number(attendeesIn.value) : null,
     };
+    // هنا نرسل الطلب للسيرفر: POST إذا حجز جديد، و PUT إذا تعديل حجز موجود
     const saved = existing ? await api.put(`/api/bookings/${existing.id}`, body) : await api.post('/api/bookings', body);
     toast(existing ? 'Booking updated.' : `Request ${saved.number} submitted.`);
     location.hash = `#/bookings/${saved.id}`;

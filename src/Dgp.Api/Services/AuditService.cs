@@ -11,6 +11,8 @@ namespace Dgp.Api.Services;
 /// </summary>
 public class AuditService(AppDbContext db, IHttpContextAccessor http)
 {
+    // أي عملية مهمة في النظام تنادي هذي الدالة: مين سواها، وش سوى، على أي شي، ومتى
+    // هذا اللي يخلي النظام "محوكم": كل قرار له أثر يقدر أي أحد يراجعه
     public void Record(int? actorId, string action, string entityType, object? entityId, object? details = null)
     {
         db.AuditLogs.Add(new AuditLog

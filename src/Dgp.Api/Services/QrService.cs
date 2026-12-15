@@ -43,6 +43,8 @@ public class QrService(AppDbContext db, AuditService audit, IConfiguration confi
     }
 
     /// <summary>Accepts either the bare code or a full label URL, so in-app scans of printed labels just work.</summary>
+    // سواء الكود جا كرابط كامل أو كلمة بس (a-prj-101)، هنا ناخذ الكود من آخر الرابط
+    // عشان كذا الملصق يشتغل حتى لو تغيّر رابط الموقع
     public static string NormalizeCode(string raw)
     {
         var value = raw.Trim();
@@ -58,6 +60,7 @@ public class QrService(AppDbContext db, AuditService audit, IConfiguration confi
         var qr = await db.QrCodes.Include(q => q.Asset).FirstOrDefaultAsync(q => q.Code == code)
                  ?? throw AppException.NotFound("QR code");
 
+        // كل مسح يتسجل: مين مسح، أي جهاز، ومتى. هذا يفيد في التقارير والمراجعة
         if (logScan)
         {
             db.QrScanLogs.Add(new QrScanLog { QrCodeId = qr.Id, UserId = userId });

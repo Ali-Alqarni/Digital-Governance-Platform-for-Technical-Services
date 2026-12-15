@@ -16,6 +16,7 @@ export async function chatView(root, params, query) {
 
   if (params.id) session = await api.get(`/api/chatbot/sessions/${params.id}`);
   else if (query.qr) {
+    // إذا المستخدم جا من مسح QR، نفتح محادثة ونرسل معها كود الجهاز، عشان البوت يعرف الجهاز والمعمل من البداية
     session = await api.post('/api/chatbot/sessions', { qrCode: query.qr });
     history.replaceState(null, '', `#/chat/${session.id}`);
   }

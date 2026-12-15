@@ -87,6 +87,8 @@ public class ChatbotService(
             throw AppException.Conflict("There is no suggested fix to give feedback on yet.");
 
         var article = await db.KnowledgeArticles.FindAsync(articleId);
+        // إذا المستخدم ضغط "Yes, it's fixed": المشكلة انحلت بدون تذكرة، ونزيد عداد فائدة المقالة
+        // وإذا ضغط "No, still broken" نروح للـ else ونقترح الحل اللي بعده
         if (req.Solved == true)
         {
             if (article is not null) article.HelpfulCount++;
@@ -110,6 +112,8 @@ public class ChatbotService(
     }
 
     /// <summary>Packages everything learned in the chat into a ticket draft; the ticket itself is created on submit.</summary>
+    // هنا يشتغل لما المستخدم يضغط Create ticket من الشات
+    // البوت يجهز مسودة تذكرة فيها وصف المشكلة والجهاز والحلول اللي ما نفعت، عشان الفني ما يعيد نفس الأسئلة
     public async Task<TicketDraftDto> EscalateAsync(Actor actor, Guid id)
     {
         var session = await db.ChatbotSessions.Include(s => s.Messages)
@@ -186,6 +190,7 @@ public class ChatbotService(
         var assetCategory = session.AssetId is { } aid ? (await db.Assets.FindAsync(aid))?.Category : null;
         var tried = ParseIds(session.TriedArticleIds);
 
+        // هنا البوت يدور في قاعدة المعرفة (Knowledge Base) على أنسب حل للمشكلة، ويتجاهل الحلول اللي جربها المستخدم قبل
         var best = (await kb.SearchAsync(symptoms, session.Category ?? assetCategory, tried, take: 1)).FirstOrDefault()?.Article;
         session.CurrentArticleId = best?.Id;
         if (best is not null)
@@ -193,7 +198,9 @@ public class ChatbotService(
 
         var grounding = best is null ? null : new GroundingArticle(best.Title, KnowledgeBaseService.SplitSteps(best.Steps));
         var conversation = messages.Select(m => new ChatTurn(m.Sender == ChatSender.User, m.Content)).ToList();
+        // الذكاء الاصطناعي يصيغ الرد، لكن لازم يعتمد على المقالة اللي لقيناها (Grounding) عشان ما يألّف حلول من عنده
         var reply = await llm.ReplyAsync(conversation, grounding, await DescribeLocationAsync(session));
+        // إذا الذكاء الاصطناعي مو متوفر (ما فيه نت أو ما فيه API key)، نرد برد جاهز من نفس المقالة، فالبوت ما يوقف
         reply ??= TemplateReply(grounding, tried.Count > 0);
         if (intro is not null && !reply.StartsWith(intro, StringComparison.Ordinal)) reply = $"{intro}\n\n{reply}";
 

@@ -38,10 +38,12 @@ export async function scanView(root) {
   try {
     const lib = await loadScanner();
     scanner = new lib.Html5Qrcode('qr-reader', { verbose: false });
+    // هنا نشغل الكاميرا الخلفية في الجوال ونبدأ نقرأ الـ QR
     await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (text) => {
       if (done) return;
       done = true;
       if (navigator.vibrate) navigator.vibrate(80);
+      // أول ما يقرأ الكود: نطفي الكاميرا ونروح لصفحة الجهاز اللي يخصه هذا الكود
       scanner.stop().catch(() => {}).finally(() => { location.hash = `#/qr/${encodeURIComponent(extractCode(text))}`; });
     }, () => {});
     status.textContent = 'Hold the label inside the square.';

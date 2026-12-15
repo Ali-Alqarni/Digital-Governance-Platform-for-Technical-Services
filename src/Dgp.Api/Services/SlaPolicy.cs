@@ -12,6 +12,7 @@ public class SlaTarget
 /// <summary>Internally defined service targets per priority (report 2.1.2). Overridable in appsettings "Sla".</summary>
 public class SlaOptions
 {
+    // جدول الـ SLA: لكل أولوية وقت للرد ووقت للحل. مثلاً Critical: رد خلال 30 دقيقة وحل خلال 4 ساعات
     public Dictionary<TicketPriority, SlaTarget> Targets { get; set; } = new()
     {
         [TicketPriority.Critical] = new() { ResponseMinutes = 30, ResolutionMinutes = 4 * 60 },
@@ -37,6 +38,7 @@ public class SlaPolicy(IOptions<SlaOptions> options)
         t.ResolutionDueAt = t.CreatedAt.AddMinutes(target.ResolutionMinutes);
     }
 
+    // هنا نحسب حالة التذكرة: On track (تمام)، At risk (راح 75% من الوقت)، Breached (تأخرت)، Met (انحلت في وقتها)
     public SlaState Evaluate(Ticket t, DateTime now)
     {
         if (t.ResolvedAt is { } resolved)

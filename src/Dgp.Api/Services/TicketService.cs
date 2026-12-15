@@ -15,6 +15,8 @@ public class TicketService(
     AttachmentStorage storage, QrService qr, TimeProvider clock)
 {
     /// <summary>Transitions technical staff may perform. Requesters only confirm closure or reopen.</summary>
+    // هذي "خريطة الحالات" (State machine): من كل حالة، وش الحالات المسموح ننتقل لها
+    // مثلاً ما تقدر تقفل تذكرة New على طول، لازم تمر بالحل أول
     public static readonly IReadOnlyDictionary<TicketStatus, TicketStatus[]> StaffTransitions =
         new Dictionary<TicketStatus, TicketStatus[]>
         {
@@ -29,6 +31,7 @@ public class TicketService(
 
     // ---------- Create ----------
 
+    // هنا تنشأ التذكرة في السيرفر. الفني ما يقدر يفتح تذكرة، بس الطالب والدكتور
     public async Task<TicketDetailDto> CreateAsync(Actor actor, CreateTicketRequest req)
     {
         if (actor.IsTechnical)
@@ -47,6 +50,7 @@ public class TicketService(
 
         await ApplyLocationAsync(ticket, req, actor.Id);
         await LinkChatbotSessionAsync(ticket, req.ChatbotSessionId, actor.Id);
+        // نربط التذكرة بالجهاز/المعمل وبمحادثة الشات، وبعدها نحسب مواعيد الـ SLA (متى لازم الرد ومتى لازم الحل) حسب الأولوية
         sla.ApplyDueDates(ticket);
 
         await SaveWithNumberAsync(ticket, actor.Id, "Ticket submitted.");
@@ -213,6 +217,7 @@ public class TicketService(
 
     // ---------- Technical staff actions ----------
 
+    // هنا يشتغل لما الفني يضغط Assign: نحدد مين المسؤول عن التذكرة، ونبلّغه ونبلّغ صاحب التذكرة
     public async Task<TicketDetailDto> AssignAsync(Actor actor, int id, AssignTicketRequest req)
     {
         RequireTechnical(actor);
@@ -251,11 +256,13 @@ public class TicketService(
         var to = req.Status!.Value;
         var from = t.Status;
 
+        // هنا يشتغل لما الفني يضغط Start work أو Resolve: أول شي نتأكد إن الانتقال مسموح في خريطة الحالات
         if (!StaffTransitions[from].Contains(to))
             throw AppException.Conflict($"Cannot move a ticket from {from} to {to}.");
 
         if (to == TicketStatus.Resolved)
         {
+            // قاعدة حوكمة من نتائج GP1: ما تنحل تذكرة بدون ملخص للحل (10 أحرف على الأقل)، عشان يتوثق وش انسوى
             // Governance rule from the GP1 findings: no resolution without a documented summary.
             if (string.IsNullOrWhiteSpace(req.ResolutionSummary) || req.ResolutionSummary.Trim().Length < 10)
                 throw AppException.BadRequest("A resolution summary (at least 10 characters) is required to resolve a ticket.");
@@ -284,6 +291,7 @@ public class TicketService(
         AddUpdate(t, actor.Id, TicketUpdateType.StatusChange, from, to, note);
         audit.Record(actor.Id, "ticket.status", "Ticket", t.Id, new { from, to });
 
+        // إذا التذكرة على جهاز معين، الحل يتسجل تلقائياً في سجل صيانة الجهاز
         if (to == TicketStatus.Resolved && t.Asset is not null)
         {
             db.MaintenanceRecords.Add(new MaintenanceRecord
@@ -384,6 +392,7 @@ public class TicketService(
 
     // ---------- Requester actions ----------
 
+    // التذكرة ما تنقفل نهائياً إلا لما صاحبها يأكد إن المشكلة انحلت، أو يقدر يرجّعها (Reopen) إذا ما انحلت
     public async Task<TicketDetailDto> ConfirmClosureAsync(Actor actor, int id)
     {
         var t = await LoadForUpdateAsync(id);

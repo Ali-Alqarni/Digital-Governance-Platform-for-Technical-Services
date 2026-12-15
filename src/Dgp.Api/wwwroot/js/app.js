@@ -38,6 +38,7 @@ const routes = [
   ['/audit', auditView, ['TechnicalStaff']],
 ];
 
+// هذا الراوتر: يشوف الرابط بعد # ويقرر أي صفحة يعرض، ويتأكد إن دور المستخدم مسموح له يشوفها
 function match(path) {
   for (const [pattern, view, roles] of routes) {
     const p = pattern.split('/'), a = path.split('/');

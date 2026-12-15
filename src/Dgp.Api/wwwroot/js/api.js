@@ -42,6 +42,7 @@ export class ApiError extends Error {
 
 async function request(method, url, body, { raw = false } = {}) {
   const headers = {};
+  // كل طلب يطلع من الواجهة للسيرفر، نلصق معه التوكن عشان السيرفر يعرف مين المستخدم
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
   let payload;
   if (body instanceof FormData) payload = body;

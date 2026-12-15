@@ -170,6 +170,7 @@ export async function ticketNewView(root, _params, query) {
     }
     let ticket;
     try {
+      // هنا يشتغل بعد ما المستخدم يضغط Submit في فورم التذكرة: نرسل التذكرة للسيرفر
       ticket = await api.post('/api/tickets', body);
     } catch (err) {
       if (err.status === 0) { localStorage.setItem(DRAFT_KEY, JSON.stringify(body)); toast('Saved on this device; we will retry when you are online.', 'warning'); return; }

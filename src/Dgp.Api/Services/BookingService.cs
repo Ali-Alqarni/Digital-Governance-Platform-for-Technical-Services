@@ -60,16 +60,20 @@ public class BookingService(
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
+    // هنا منطق الحجز كامل: نتحقق، بعدين نحفظ، بعدين نسجل في الـ Audit ونرسل تنبيه للفنيين
     public async Task<BookingDto> CreateAsync(Actor actor, BookingRequest req)
     {
         if (actor.Role != UserRole.AcademicStaff)
             throw AppException.Forbidden("Only Academic Staff can request bookings.");
 
+        // تحقق 1: الوقت منطقي (مو بالماضي، النهاية بعد البداية، وما يزيد عن 12 ساعة)
+        // تحقق 2: المعمل موجود ومتاح للحجز، وعدد الحضور ما يزيد عن سعته
         var (start, end) = ValidateWindow(req);
         var facility = await db.Facilities.FindAsync(req.FacilityId) ?? throw AppException.BadRequest("Facility does not exist.");
         if (!facility.IsBookable) throw AppException.BadRequest($"{facility.Name} is not available for booking.");
         if (req.Attendees > facility.Capacity)
             throw AppException.BadRequest($"{facility.Name} holds {facility.Capacity} people; {req.Attendees} requested.");
+        // تحقق 3 وأهم واحد: ما فيه حجز ثاني معتمد في نفس المعمل ونفس الوقت (منع التعارض)
         await EnsureNoConflictAsync(actor.Id, facility.Id, start, end, excludeId: null);
 
         var booking = new Booking
@@ -80,10 +84,12 @@ public class BookingService(
         };
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
+        // بعد الحفظ نعطي الحجز رقم مرتب زي BKG-2026-00012، ونضيفه لسجل تاريخ الحجز
         booking.Number = $"BKG-{booking.CreatedAt:yyyy}-{booking.Id:D5}";
         AddHistory(booking, actor.Id, "Requested", $"{facility.Code} {start:yyyy-MM-dd HH:mm}–{end:HH:mm} UTC");
         audit.Record(actor.Id, "booking.request", "Booking", booking.Id, new { facility = facility.Code, start, end });
 
+        // نرسل تنبيه لكل الفنيين إن فيه طلب حجز جديد ينتظر قرارهم
         var staff = await db.Users.Where(u => u.Role == UserRole.TechnicalStaff && u.IsActive).Select(u => u.Id).ToListAsync();
         notify.NotifyMany(staff, $"Booking request {booking.Number}", $"{facility.Name}, {start:ddd dd MMM HH:mm} UTC", Link(booking.Id));
         await db.SaveChangesAsync();
@@ -147,6 +153,7 @@ public class BookingService(
     }
 
     /// <summary>Approve or reject with a recorded reason (FR20).</summary>
+    // هنا يشتغل لما الفني يضغط Approve أو Reject. والسبب إجباري ويتسجل
     public async Task<BookingDto> DecideAsync(Actor actor, int id, BookingDecisionRequest req)
     {
         if (!actor.IsTechnical) throw AppException.Forbidden();
@@ -158,6 +165,7 @@ public class BookingService(
         {
             if (b.EndAt <= Now) throw AppException.Conflict("This booking window has already passed.");
             await EnsureNoConflictAsync(actor.Id, b.FacilityId, b.StartAt, b.EndAt, excludeId: b.Id);
+            // ربط الحجز بجاهزية المعمل: إذا المعمل Not Ready ما تنقبل الموافقة إلا بتجاوز صريح يتسجل في الـ Audit
             if (b.Facility.Readiness == ReadinessStatus.NotReady && !req.OverrideReadiness)
                 throw AppException.Conflict($"{b.Facility.Name} is currently Not Ready. Resolve the readiness issue or approve with an explicit override.");
         }
@@ -172,6 +180,7 @@ public class BookingService(
         audit.Record(actor.Id, approve ? "booking.approve" : "booking.reject", "Booking", b.Id,
             new { reason = b.DecisionReason, readinessOverride = approve && req.OverrideReadiness });
 
+        // إذا الدكتور طلب متطلبات خاصة (برنامج، جهاز إضافي)، النظام يفتح تذكرة تجهيز للفنيين تلقائياً
         if (approve && b.SpecialRequirements is not null && b.PreparationTicketId is null)
         {
             var prep = await tickets.CreatePreparationTicketAsync(b, actor.Id);
@@ -230,16 +239,20 @@ public class BookingService(
     }
 
     /// <summary>Overlap check (FR18): [start, end) intervals for the same facility may not intersect an approved booking.</summary>
+    // دالة كشف التعارض: تدور على أي حجز "معتمد" في نفس المعمل يتداخل وقته مع الوقت المطلوب
     public async Task EnsureNoConflictAsync(int actorId, int facilityId, DateTime start, DateTime end, int? excludeId)
     {
         var clash = await db.Bookings.AsNoTracking()
             .Where(b => b.FacilityId == facilityId && b.Status == BookingStatus.Approved && b.Id != (excludeId ?? 0))
+            // معادلة التداخل: الحجزين يتعارضون إذا كل واحد يبدأ قبل ما ينتهي الثاني
+            // يعني 8-10 و 10-12 ما يتعارضون، لكن 8-10 و 9-11 يتعارضون
             .Where(b => b.StartAt < end && start < b.EndAt)
             .OrderBy(b => b.StartAt)
             .FirstOrDefaultAsync();
         if (clash is null) return;
 
         // Rejected attempts are recorded so conflict pressure shows up in the booking dashboard.
+        // حتى المحاولة المرفوضة نسجلها، عشان الإدارة تشوف في التقارير وش المعامل اللي عليها ضغط
         audit.Record(actorId, "booking.conflict", "LabFacility", facilityId, new { start, end, clash = clash.Number });
         await db.SaveChangesAsync();
         throw AppException.Conflict($"The facility is already booked {clash.StartAt:yyyy-MM-dd HH:mm}–{clash.EndAt:HH:mm} UTC ({clash.Number}).");

@@ -10,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 // Identifiers such as TCK-2026-00001 and logs must not depend on the server's regional calendar (e.g. Hijri).
+// هذا أول ملف يشتغل لما نشغّل السيرفر، كأنه "المفتاح الرئيسي" للنظام
+// هنا نثبّت التاريخ على الميلادي عشان أرقام التذاكر ما تطلع بالهجري (هذا كان البق D-01)
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
@@ -28,6 +30,7 @@ if (jwt.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key must be set to a secret of at least 32 characters (user secrets or the Jwt__Key environment variable).");
 
 // ---------- Database: PostgreSQL by default, SQLite only as a no-install development fallback ----------
+// هنا نربط النظام بقاعدة البيانات PostgreSQL عن طريق Entity Framework Core
 var provider = config["Database:Provider"] ?? "PostgreSQL";
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
@@ -39,6 +42,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 });
 
 // ---------- Application services ----------
+// هنا نسجّل كل الخدمات (Services). كل خدمة مسؤولة عن جزء: التذاكر، الحجوزات، الـ QR، الشات بوت...
+// الـ Controller ما يسوي منطق، بس يستقبل الطلب ويرسله للخدمة المناسبة
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditService>();
@@ -61,6 +66,7 @@ builder.Services.AddSingleton<ILlmClient>(sp =>
 });
 
 // ---------- Authentication & authorization (FR1–FR3) ----------
+// هنا إعداد تسجيل الدخول بالـ JWT: كل طلب لازم يجي معه توكن موقّع، والسيرفر يتأكد من التوقيع والصلاحية
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
@@ -79,6 +85,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
+// هنا نحدد عدد المحاولات: 10 محاولات دخول بالدقيقة، عشان نمنع أحد يجرب باسوردات كثير (Brute force)
 var loginPerMinute = config.GetValue("RateLimits:LoginPerMinute", 10);
 var chatPerMinute = config.GetValue("RateLimits:ChatPerMinute", 20);
 builder.Services.AddRateLimiter(o =>
@@ -119,6 +126,7 @@ using (var scope = app.Services.CreateScope())
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 
+// هنا نضيف Security Headers لكل رد من السيرفر: تمنع تضمين الموقع في موقع ثاني، وتمنع سكربتات من برا (CSP)
 app.Use(async (http, next) =>
 {
     var h = http.Response.Headers;

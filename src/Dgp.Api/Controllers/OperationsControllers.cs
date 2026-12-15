@@ -24,6 +24,7 @@ public class BookingsController(BookingService bookings) : ControllerBase
     [HttpGet("{id:int}")]
     public Task<BookingDto> Get(int id) => bookings.GetAsync(Me, id);
 
+    // هنا يوصل طلب الحجز في السيرفر. [Authorize] يعني بس الدكاترة (Academic Staff) يقدرون يحجزون
     [HttpPost]
     [Authorize(Roles = Roles.Academic)]
     public async Task<ActionResult<BookingDto>> Create(BookingRequest req)

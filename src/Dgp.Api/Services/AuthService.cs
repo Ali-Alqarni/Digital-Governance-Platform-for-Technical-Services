@@ -35,11 +35,13 @@ public class AuthService(AppDbContext db, IOptions<JwtOptions> jwt, AuditService
 
     public static string HashPassword(string password) => Hasher.HashPassword(null!, password);
 
+    // هنا يوصل طلب الدخول في السيرفر: ندور على المستخدم ونتأكد من الباسورد
     public async Task<LoginResult> LoginAsync(string username, string password)
     {
         var normalized = username.Trim().ToLowerInvariant();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username == normalized);
 
+        // الباسورد ما يتخزن كنص عادي، يتخزن Hash. هنا نقارن الـ Hash، وإذا الحساب موقوف ما يدخل
         var verified = user is { IsActive: true } &&
                        Hasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
         if (!verified)
@@ -53,6 +55,7 @@ public class AuthService(AppDbContext db, IOptions<JwtOptions> jwt, AuditService
         audit.Record(user!.Id, "auth.login", "User", user.Id);
         await db.SaveChangesAsync();
 
+        // إذا الدخول صح، نسوي توكن JWT فيه رقم المستخدم ودوره (طالب / دكتور / فني) ووقت انتهاء
         var expires = DateTime.UtcNow.AddHours(jwt.Value.ExpiryHours);
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

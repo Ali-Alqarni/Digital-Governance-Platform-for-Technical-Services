@@ -19,6 +19,7 @@ export function loginView(root, onLoggedIn) {
   async (fd) => {
     error.classList.add('d-none');
     try {
+      // هنا أول شي يشتغل بعد ما المستخدم يضغط Sign in: نرسل اسم المستخدم والباسورد للسيرفر
       const result = await api.post('/api/auth/login', { username: fd.get('username'), password: fd.get('password') });
       auth.save(result, fd.get('remember') === 'on');
       onLoggedIn();
